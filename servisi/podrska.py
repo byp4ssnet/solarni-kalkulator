@@ -11,6 +11,7 @@ tehnički detalji (poruka greške, adresa stranice, pregledač) šalju se samo u
 Email se ne šalje na Discord ni u Loki (ostaje samo u bazi), da ne bi završio u tuđim alatima.
 """
 
+import hmac
 import json
 import os
 import threading
@@ -87,7 +88,8 @@ def sacuvaj(podaci, adresa):
 
 def lista(token):
     ocekivani = os.environ.get("PODRSKA_TOKEN", "")
-    if not ocekivani or token != ocekivani:
+    if not ocekivani or not isinstance(token, str) or not hmac.compare_digest(
+            token.encode("utf-8"), ocekivani.encode("utf-8")):
         return None
     with baza.konekcija() as con:
         redovi = con.execute("SELECT * FROM prijave ORDER BY id DESC LIMIT 200").fetchall()

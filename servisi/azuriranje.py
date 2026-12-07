@@ -24,6 +24,7 @@ Ručno pokretanje:  py -m servisi.azuriranje
 
 import csv
 import io
+import os
 import threading
 import time
 
@@ -35,6 +36,35 @@ from servisi import baza, scraper_cijena
 ZAGLAVLJA = {"User-Agent": "Mozilla/5.0 (solarni-kalkulator; +https://github.com/byp4ssnet/solarni-kalkulator)"}
 _nit_pokrenuta = False
 _brava = threading.Lock()
+
+# Ručno ažuriranje (dugme "Ažuriraj sada" / POST /api/azuriraj) je javno, pa je ograničeno:
+# najviše jednom u RAZMAK sekundi za cijeli server (ne po posjetiocu) i nikad dva istovremeno.
+# Automatsko ažuriranje svaka 24 h (_petlja) ide mimo ovog ograničenja.
+_rucno_brava = threading.Lock()
+_rucno_posljednje = 0.0
+
+
+def _razmak_rucnog():
+    try:
+        return max(0, int(os.environ.get("AZURIRAJ_RAZMAK_SEKUNDI", "600")))
+    except ValueError:
+        return 600
+
+
+def rucno_azuriraj():
+    """Ručno ažuriranje uz ograničenje. Vraća (rezultat, None) ili (None, sekundi_do_sljedeceg)."""
+    global _rucno_posljednje
+    if not _rucno_brava.acquire(blocking=False):
+        return None, _razmak_rucnog() or 1  # ažuriranje je već u toku
+    try:
+        sada = time.monotonic()
+        preostalo = _razmak_rucnog() - (sada - _rucno_posljednje)
+        if _rucno_posljednje and preostalo > 0:
+            return None, int(preostalo) + 1
+        _rucno_posljednje = sada
+        return azuriraj_sve(), None
+    finally:
+        _rucno_brava.release()
 
 
 def _citljiv_period(period):

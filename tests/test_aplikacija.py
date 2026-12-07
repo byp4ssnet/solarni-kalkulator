@@ -11,6 +11,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.sqlite3")
 os.environ["AUTO_AZURIRANJE"] = "0"  # bez pozadinske niti u testovima
+os.environ["AZURIRAJ_RAZMAK_SEKUNDI"] = "0"  # testovi ručno ažuriraju više puta zaredom
 # Testovi nikad ne šalju na pravi Discord / Loki iz .env (prazna vrijednost ima prednost nad .env)
 for _naziv in ("DISCORD_WEBHOOK_URL", "LOKI_URL", "LOKI_KORISNIK", "LOKI_TOKEN", "DNEVNIK_FAJL", "PODRSKA_TOKEN",
                "GITHUB_TOKEN", "GITHUB_REPO"):
@@ -677,3 +678,25 @@ def test_adresa_klijenta_iza_cloudflare(monkeypatch):
     with aplikacija.app.test_request_context("/", environ_base={"REMOTE_ADDR": "9.9.9.9"},
                                              headers={"CF-Connecting-IP": "1.2.3.4"}):
         assert aplikacija.adresa_klijenta() == "9.9.9.9"
+
+
+def test_rucno_azuriranje_ograniceno(monkeypatch):
+    monkeypatch.setenv("AZURIRAJ_RAZMAK_SEKUNDI", "600")
+    monkeypatch.setattr(azuriranje, "_rucno_posljednje", 0.0)
+    pozivi = []
+    monkeypatch.setattr(azuriranje, "azuriraj_sve", lambda: pozivi.append(1) or {"ok": True})
+    klijent = aplikacija.app.test_client()
+    prvi = klijent.post("/api/azuriraj")
+    assert prvi.status_code == 200 and prvi.json["rezultat"] == {"ok": True}
+    drugi = klijent.post("/api/azuriraj")
+    assert drugi.status_code == 429
+    assert "min" in drugi.json["greska"] and 0 < drugi.json["preostalo_sekundi"] <= 600
+    assert "cijena_struje" in drugi.json  # pregled podataka i dalje stiže
+    assert len(pozivi) == 1
+
+
+def test_token_prijava_poredjenje(monkeypatch):
+    monkeypatch.setenv("PODRSKA_TOKEN", "tajna")
+    assert podrska.lista("tajna") is not None
+    for los in ("", "tajn", "tajna2", None, 123, "čćž"):
+        assert podrska.lista(los) is None

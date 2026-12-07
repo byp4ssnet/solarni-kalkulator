@@ -582,6 +582,10 @@ el("azuriraj").addEventListener("click", async (e) => {
   btn.textContent = "Ažuriram…";
   try {
     const { odg, podaci: p } = await zahtjev("/api/azuriraj", { method: "POST" });
+    if (odg.status === 429) {
+      obavijesti((p && p.greska) || "Podaci su nedavno ažurirani. Pokušajte kasnije.", { greska: false, trajanje: 6000 });
+      return;
+    }
     if (!odg.ok) return;
     prikaziPodatke(p);
     forma.co2_faktor.value = p.co2_faktor.vrijednost;

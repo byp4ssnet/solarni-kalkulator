@@ -360,8 +360,12 @@ def api_podaci():
 
 @app.post("/api/azuriraj")
 def api_azuriraj():
-    """Ručno pokretanje ažuriranja (pored automatskog svaka 24 h)."""
-    rezultat = azuriranje.azuriraj_sve()
+    """Ručno pokretanje ažuriranja (pored automatskog svaka 24 h), najviše jednom u 10 minuta."""
+    rezultat, preostalo = azuriranje.rucno_azuriraj()
+    if rezultat is None:
+        minuta = max(1, -(-preostalo // 60))
+        return jsonify({"greska": f"Podaci su nedavno ažurirani. Ponovo možete za oko {minuta} min.",
+                        "preostalo_sekundi": preostalo, **azuriranje.pregled()}), 429
     return jsonify({"rezultat": rezultat, **azuriranje.pregled()})
 
 
