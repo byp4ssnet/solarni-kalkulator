@@ -190,7 +190,6 @@ osvjeziSunce();
 function primijeniMjerenje() {
   const jedno = el("mjerenje").value === "jednotarifno";
   document.querySelectorAll(".samo-dvotarifno").forEach((n) => { n.hidden = jedno; });
-  el("udio-nt").required = !jedno;
   document.querySelectorAll("#tarifa-polja input[data-dvotarifno]").forEach((inp) => {
     if (jedno && inp.value === inp.dataset.dvotarifno) inp.value = "";
     if (!jedno && inp.value === "") inp.value = inp.dataset.dvotarifno;
@@ -271,7 +270,7 @@ function prikaziRezultate({ rezultat: r, preporuke, aktivirana_pravila, izvor_zr
   });
   postaviTekst("izvor-podataka",
     `Zračenje: ${izvor_zracenja.join(", ")} za tačku ${broj(ulaz.lat, 4)}, ${broj(ulaz.lon, 4)} (opština ${ulaz.grad}). ` +
-    `Potrošnja: ${ulaz.izvor_potrosnje}, u nižoj tarifi ${broj(r.udio_nt_potrosnje * 100, 1)}%. ` +
+    `Potrošnja: ${ulaz.izvor_potrosnje}, u nižoj tarifi ${broj(r.udio_nt_potrosnje * 100, 1)}% (${ulaz.izvor_udjela_nt}). ` +
     `Proizvodnja u nižoj tarifi: ${broj(r.proizvodnja_nt_procenat, 1)}% (nedjelje i rani jutarnji sati, ${ulaz.brojilo}). ` +
     `Cijene: ${ulaz.izvor_cijene}; prosječno ${broj(r.cijena_efektivna_eur_kwh, 4)} €/kWh sa PDV-om i fiksnim dijelom` +
     (r.pretpostavke.popust ? ` (EPCG popust važi ${r.mjeseci_sa_popustom} od 12 mjeseci)` : "") +

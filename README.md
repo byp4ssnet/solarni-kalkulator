@@ -19,6 +19,7 @@ Projekat je nastao u okviru predmeta *Savremene tehnologije* (FIST, Univerzitet 
 3. **Potrošnja i račun** – upišite prosječnu mjesečnu potrošnju (ili učitajte CSV sa 12 mjesečnih očitavanja)
    i podatke sa svog **EPCG računa za struju**: vrstu mjerenja, koliki dio potrošnje je u nižoj tarifi i cijene
    stavki. Cijene se razlikuju od domaćinstva do domaćinstva, pa je najtačnije prepisati ih sa sopstvenog računa.
+   Ko ne zna udio niže tarife, može ostaviti polje prazno: tada se uzima prosjek za Crnu Goru (35,9%).
 4. **Opcije** – veličina sistema, EPCG popust, baterija, električni automobil, cijena sistema iz ponude.
 5. **Izračunaj** – dobijate snagu sistema, proizvodnju po mjesecima, račun prije i poslije, uštedu, povrat
    investicije kroz 25 godina, prognozu proizvodnje za naredne dane i preporuke.
@@ -84,6 +85,7 @@ svoju vrijednost.
 | Podatak | Izvor |
 |---|---|
 | Stavke računa i sati niže tarife | EPCG račun za struju (dokument snabdjevača) |
+| Prosječan udio potrošnje u nižoj tarifi (35,9%, ako korisnik ne upiše svoj) | REGAGEN, Odluka o cijenama za korišćenje distributivnog sistema za 2024. i 2025. (28.11.2023.), Tabela 11: isporučena energija 2019–2021 |
 | Pravila obračuna za kupca-proizvođača | Zakon o korišćenju energije iz obnovljivih izvora, „Sl. list CG“ 82/24, čl. 66–69 |
 | EPCG popusti | REGAGEN, Izvještaj o stanju energetskog sektora Crne Gore za 2025. godinu; EPCG račun |
 | Cijena struje i njen rast kroz godine | Eurostat (statistički zavod EU), skup podataka `nrg_pc_204`, Crna Gora – automatski |

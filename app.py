@@ -243,14 +243,13 @@ def api_izracunaj():
             raise GreskaUnosa("Nepoznata vrsta mjerenja.")
         tarifa, izvor_cijene = procitaj_tarifu(mjerenje)
         if mjerenje == "jednotarifno":
-            udio_nt, brojilo = 0.0, None
+            udio_nt, brojilo, izvor_udjela_nt = 0.0, None, "jednotarifno mjerenje"
         else:
-            # Udio potrošnje u nižoj tarifi je na računu (kWh "Niža" / ukupno); bez njega obračun po
-            # tarifama (Zakon o OIE, čl. 66) nije moguć, pa je polje obavezno.
-            if not request.form.get("udio_nt", "").strip():
-                raise GreskaUnosa("Upišite udio potrošnje u nižoj tarifi sa računa za struju "
-                                  "(kWh u nižoj tarifi podijeljeno sa ukupnim kWh, u procentima).")
-            udio_nt = _broj("udio_nt", minimum=0, maksimum=100) / 100
+            # Udio potrošnje u nižoj tarifi je na računu (kWh "Niža" / ukupno). Ako ga korisnik ne upiše,
+            # uzima se prosjek za Crnu Goru (REGAGEN) i to se jasno navodi u rezultatu.
+            udio_nt = _broj("udio_nt", round(config.UDIO_NT_PROSJEK_CG * 100, 1), 0, 100) / 100
+            izvor_udjela_nt = ("sa računa domaćinstva" if request.form.get("udio_nt", "").strip()
+                               else "prosjek za Crnu Goru (REGAGEN), nije podatak ovog domaćinstva")
             brojilo = request.form.get("brojilo", "novo")
             if brojilo not in config.BROJILA:
                 raise GreskaUnosa("Nepoznata vrsta brojila.")
@@ -283,7 +282,7 @@ def api_izracunaj():
         popust=popust, baterija_kwh=baterija_kwh, cijena_baterije=cijena_baterije,
         vijek_baterije=vijek_baterije, ev_kwh_godisnje=ev_kwh, rast_cijene=rast_cijene, tarifa=tarifa)
     grad = najbliza_opstina(lat, lon)
-    zakljucak = pravila.zakljuci({**rezultat, "grad": grad})
+    zakljucak = pravila.zakljuci({**rezultat, "grad": grad, "udio_nt_prosjek": izvor_udjela_nt.startswith("prosjek")})
 
     if rezultat["snaga_kwp"] > 0:
         baza.sacuvaj_izracun(grad, rezultat)
@@ -291,7 +290,8 @@ def api_izracunaj():
     return jsonify({
         "ulaz": {"grad": grad, "lat": lat, "lon": lon, "izvor_potrosnje": izvor_potrosnje,
                  "izvor_cijene": izvor_cijene, "izvor_rasta": izvor_rasta, "mjerenje": mjerenje,
-                 "brojilo": config.BROJILA[brojilo] if brojilo else "jednotarifno mjerenje"},
+                 "brojilo": config.BROJILA[brojilo] if brojilo else "jednotarifno mjerenje",
+                 "izvor_udjela_nt": izvor_udjela_nt},
         "rezultat": rezultat,
         "preporuke": zakljucak["preporuke"],
         "aktivirana_pravila": zakljucak["aktivirana_pravila"],

@@ -144,7 +144,8 @@
             </select>
           </label>
           <label class="samo-dvotarifno">Udio potrošnje u nižoj tarifi (%)
-            <input type="number" name="udio_nt" id="udio-nt" min="0" max="100" step="0.1" required placeholder="sa računa">
+            <input type="number" name="udio_nt" id="udio-nt" min="0" max="100" step="0.1"
+              placeholder="prazno = prosjek CG {{ '%.1f'|format(cfg.UDIO_NT_PROSJEK_CG * 100) | replace('.', ',') }}">
           </label>
           <label class="samo-dvotarifno">Vrsta brojila
             <select name="brojilo">
@@ -170,8 +171,11 @@
           </div>
         </fieldset>
         <p class="hint samo-dvotarifno">Na računu EPCG, u „Pregledu potrošnje“, piše potrošnja u nižoj i višoj tarifi. Udio niže tarife =
-          niža / (niža + viša) × 100. Viša i niža tarifa se po zakonu obračunavaju odvojeno (Zakon o korišćenju energije
-          iz obnovljivih izvora, čl. 66), pa bez ovog podatka tačan obračun nije moguć. Nedjeljom je niža tarifa cijeli dan.</p>
+          niža / (niža + viša) × 100. Ako polje ostavite prazno, uzima se prosjek svih domaćinstava i malih kupaca u
+          Crnoj Gori sa dvotarifnim mjerenjem ({{ '%.1f'|format(cfg.UDIO_NT_PROSJEK_CG * 100) | replace('.', ',') }}%, REGAGEN),
+          ali vaš udio može biti bitno drugačiji (npr. ako bojler ili grijanje rade noću), pa je rezultat tačniji sa
+          podatkom sa vašeg računa. Viša i niža tarifa se po zakonu obračunavaju odvojeno (Zakon o korišćenju energije
+          iz obnovljivih izvora, čl. 66). Nedjeljom je niža tarifa cijeli dan.</p>
         <fieldset class="opcija">
           <legend><label class="check"><input type="checkbox" name="ev" value="1" id="ev"> Punim električni automobil kod kuće</label></legend>
           <div class="grid-3" id="ev-polja" hidden>

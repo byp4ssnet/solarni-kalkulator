@@ -169,6 +169,12 @@ PRAVILA = [
             poruka=lambda c: "Zimi trošite znatno više struje nego ljeti, a paneli tada najmanje proizvode. Godišnji "
                              "obračun to izravnava, ali toplotna pumpa i izolacija bi dodatno smanjile račune.",
             nivo="info"),
+    Pravilo("Udio niže tarife: prosjek",
+            lambda c: c.get("udio_nt_prosjek"),
+            poruka=lambda c: f"Za udio potrošnje u nižoj tarifi uzet je prosjek za Crnu Goru ({f(round(c['udio_nt_potrosnje'] * 100, 1))}%). "
+                             "Vaš udio piše na računu (niža / ukupno); ako je drugačiji, i ušteda je drugačija, jer se "
+                             "viša i niža tarifa obračunavaju odvojeno.",
+            nivo="info"),
     Pravilo("Ekološki doprinos",
             lambda c: c["co2_tona_godisnje"] > 0,
             poruka=lambda c: f"Sistem godišnje izbjegava oko {f(c['co2_tona_godisnje'])} t CO₂ "

@@ -91,6 +91,12 @@ TARIFA_IZVOR = "EPCG račun za 10/2026, 0,4 kV domaćinstva, dvotarifno, model O
 # Sati niže tarife (EPCG račun, poleđina): novo brojilo 23-07 h svim danima; staro brojilo 23-07 h
 # zimi i 00-08 h ljeti; NEDJELJOM se niža tarifa primjenjuje tokom cijelog dana (oba brojila).
 BROJILA = {"novo": "novo brojilo (niža tarifa 23-07 h)", "staro": "staro brojilo (ljeti niža tarifa 00-08 h)"}
+# Podrazumijevani udio potrošnje u nižoj tarifi = prosjek svih kupaca u Crnoj Gori na 0,4 kV sa dvotarifnim
+# mjerenjem, bez mjerenja snage (domaćinstva i mali kupci). Izvor: REGAGEN, Odluka o utvrđivanju regulatorno
+# dozvoljenog prihoda i cijena za korišćenje distributivnog sistema za 2024. i 2025. (28.11.2023.), str. 80,
+# Tabela 11 (isporučena energija, MWh): NT 606.400 / 560.089 / 605.697 i VT 1.053.734 / 1.009.032 / 1.103.843
+# za 2019. / 2020. / 2021. -> NT ukupno 35,88%. Svako domaćinstvo ima svoj udio (piše na računu).
+UDIO_NT_PROSJEK_CG = 0.359
 # Satni PVGIS podaci za udio proizvodnje u nižoj tarifi (posljednje godine dostupne u PVGIS-SARAH3)
 PVGIS_SATNI_URL = "https://re.jrc.ec.europa.eu/api/v5_3/seriescalc"
 PVGIS_SATNI_GODINE = (2021, 2023)

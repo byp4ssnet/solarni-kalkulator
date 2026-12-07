@@ -510,11 +510,16 @@ def test_api_rast_cijene(klijent):
     assert "rast_cijene" in klijent.get("/api/podaci").json
 
 
-def test_api_trazi_udio_nize_tarife(klijent):
+def test_api_udio_nize_tarife_prosjek_ako_nije_upisan(klijent):
     podaci = forma()
     podaci.pop("udio_nt")
-    odg = klijent.post("/api/izracunaj", data=podaci)
-    assert odg.status_code == 400 and "nižoj tarifi" in odg.json["greska"]
+    odg = klijent.post("/api/izracunaj", data=podaci).json
+    assert odg["rezultat"]["udio_nt_potrosnje"] == 0.359  # REGAGEN, prosjek 2019-2021
+    assert odg["ulaz"]["izvor_udjela_nt"].startswith("prosjek")
+    assert "Udio niže tarife: prosjek" in odg["aktivirana_pravila"]
+    upisan = klijent.post("/api/izracunaj", data=forma(udio_nt="47")).json
+    assert upisan["rezultat"]["udio_nt_potrosnje"] == 0.47 and upisan["ulaz"]["izvor_udjela_nt"] == "sa računa domaćinstva"
+    assert "Udio niže tarife: prosjek" not in upisan["aktivirana_pravila"]
     assert klijent.post("/api/izracunaj", data=forma(udio_nt="120")).status_code == 400
     assert klijent.post("/api/izracunaj", data=forma(brojilo="nepoznato")).status_code == 400
 
