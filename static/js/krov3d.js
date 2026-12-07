@@ -336,7 +336,8 @@ export class Konfigurator {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(tekst, 64, 68);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false }));
+    // depthTest: oznaka iza kuće se sakrije iza nje, umjesto da se nacrta preko zida
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: true, fog: false }));
     s.scale.set(2.4, 2.4, 1);
     return s;
   }
