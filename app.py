@@ -26,7 +26,7 @@ from flask import Flask, jsonify, render_template, request
 
 import config
 from podaci.gradovi import GRADOVI
-from servisi import azuriranje, baza, dogadjaji, github_issues, kalkulator, podrska, pravila, prognoza, pvgis
+from servisi import azuriranje, baza, dogadjaji, github_issues, granica, kalkulator, podrska, pravila, prognoza, pvgis
 
 app = Flask(__name__)
 baza.inicijalizuj()
@@ -42,9 +42,16 @@ PROFILI_POTROSNJE = {
 }
 
 
-# Granice Crne Gore (približan pravougaonik oko teritorije)
+# Okvir oko Crne Gore: brza prethodna provjera; stvarna provjera je po granici države (servisi/granica.py)
 GRANICE_CG = {"lat": (41.80, 43.60), "lon": (18.40, 20.40)}
 MAX_POVRSI = 6
+PORUKA_VAN_CG = "Izabrana tačka je van Crne Gore. Izaberite lokaciju unutar granice države."
+
+
+def u_crnoj_gori(lat, lon):
+    return (GRANICE_CG["lat"][0] <= lat <= GRANICE_CG["lat"][1]
+            and GRANICE_CG["lon"][0] <= lon <= GRANICE_CG["lon"][1]
+            and granica.u_crnoj_gori(lat, lon))
 
 
 class GreskaUnosa(ValueError):
@@ -60,8 +67,10 @@ def najbliza_opstina(lat, lon):
 
 
 def procitaj_lokaciju():
-    lat = _broj("lat", minimum=GRANICE_CG["lat"][0], maksimum=GRANICE_CG["lat"][1])
-    lon = _broj("lon", minimum=GRANICE_CG["lon"][0], maksimum=GRANICE_CG["lon"][1])
+    lat = _broj("lat", minimum=-90, maksimum=90)
+    lon = _broj("lon", minimum=-180, maksimum=180)
+    if not u_crnoj_gori(lat, lon):
+        raise GreskaUnosa(PORUKA_VAN_CG)
     return round(lat, 4), round(lon, 4)
 
 
@@ -306,7 +315,7 @@ def api_prognoza():
         lat, lon = float(podaci["lat"]), float(podaci["lon"])
         povrsi = [{"azimut": float(p["azimut"]), "nagib": float(p["nagib"]), "kwp": float(p["kwp"])}
                   for p in podaci["povrsi"]][:MAX_POVRSI]
-        if not (GRANICE_CG["lat"][0] <= lat <= GRANICE_CG["lat"][1] and GRANICE_CG["lon"][0] <= lon <= GRANICE_CG["lon"][1]):
+        if not u_crnoj_gori(lat, lon):
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return jsonify({"greska": "Neispravni parametri."}), 400
@@ -331,7 +340,7 @@ def api_protekli():
         lat, lon = float(podaci["lat"]), float(podaci["lon"])
         povrsi = [{"azimut": float(p["azimut"]), "nagib": float(p["nagib"]), "kwp": float(p["kwp"])}
                   for p in podaci["povrsi"]][:MAX_POVRSI]
-        if not (GRANICE_CG["lat"][0] <= lat <= GRANICE_CG["lat"][1] and GRANICE_CG["lon"][0] <= lon <= GRANICE_CG["lon"][1]):
+        if not u_crnoj_gori(lat, lon):
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return jsonify({"greska": "Neispravni parametri."}), 400
@@ -354,6 +363,18 @@ def api_azuriraj():
     """Ručno pokretanje ažuriranja (pored automatskog svaka 24 h)."""
     rezultat = azuriranje.azuriraj_sve()
     return jsonify({"rezultat": rezultat, **azuriranje.pregled()})
+
+
+@app.get("/api/lokacija")
+def api_lokacija():
+    """Mapa pita server da li je tačka u Crnoj Gori (ista provjera kao pri izračunu) i koja je najbliža opština."""
+    try:
+        lat, lon = float(request.args["lat"]), float(request.args["lon"])
+    except (KeyError, ValueError):
+        return jsonify({"greska": "Neispravne koordinate."}), 400
+    if not u_crnoj_gori(lat, lon):
+        return jsonify({"u_crnoj_gori": False, "poruka": PORUKA_VAN_CG})
+    return jsonify({"u_crnoj_gori": True, "opstina": najbliza_opstina(lat, lon)})
 
 
 @app.get("/api/statistika")

@@ -649,3 +649,18 @@ def test_github_issues(klijent, monkeypatch):
     prije = len(pozivi)
     dogadjaji.zapisi("greska_servera", "RuntimeError: druga greška", nivo="greska")
     assert len(pozivi) == prije
+
+
+def test_granica_crne_gore(klijent):
+    from servisi import granica
+    u_cg = {"Podgorica": (42.4411, 19.2636), "Stari grad Budva": (42.2780, 18.8400), "Herceg Novi": (42.4531, 18.5375),
+            "Ulcinj": (41.9050, 19.2900), "Pljevlja": (43.3567, 19.3584), "Rožaje": (42.8333, 20.1667)}
+    van = {"Dubrovnik": (42.6507, 18.0944), "Molunat (HR)": (42.4520, 18.4290), "Trebinje": (42.7114, 18.3439),
+           "Novi Pazar": (43.1367, 20.5144), "Skadar": (42.0683, 19.5126), "more 8 km od Budve": (42.2000, 18.8000)}
+    for ime, (lat, lon) in u_cg.items():
+        assert granica.u_crnoj_gori(lat, lon), ime
+    for ime, (lat, lon) in van.items():
+        assert not granica.u_crnoj_gori(lat, lon), ime
+    assert klijent.get("/api/lokacija?lat=42.4520&lon=18.4290").json["u_crnoj_gori"] is False
+    assert klijent.get("/api/lokacija?lat=42.4531&lon=18.5375").json == {"u_crnoj_gori": True, "opstina": "Herceg Novi"}
+    assert klijent.post("/api/izracunaj", data=forma(lat="42.6507", lon="18.0944")).status_code == 400

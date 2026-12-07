@@ -56,14 +56,29 @@ if (mapa) {
   marker = L.marker([42.4411, 19.2636], { draggable: true }).addTo(mapa);
   marker.on("dragend", () => { const p = marker.getLatLng(); postaviLokaciju(p.lat, p.lng); });
   mapa.on("click", (e) => postaviLokaciju(e.latlng.lat, e.latlng.lng));
+  // Granica Crne Gore na mapi (GISCO/Eurostat), da se vidi gdje se može izabrati lokacija
+  fetch("/static/geo/crna_gora.geojson").then((o) => o.json()).then((g) => {
+    L.geoJSON(g, { interactive: false, style: { color: "#163a52", weight: 2, fill: false, dashArray: "6 4" } }).addTo(mapa);
+  }).catch(() => {});
 }
 
-function postaviLokaciju(lat, lon, pomjeriMapu = false) {
+// Vraća marker na posljednju ispravnu tačku, da mapa, forma i 3D prikaz ostanu usklađeni
+function odbijLokaciju(poruka) {
+  prikaziGresku(poruka);
+  if (marker) marker.setLatLng([Number(forma.lat.value), Number(forma.lon.value)]);
+}
+
+async function postaviLokaciju(lat, lon, pomjeriMapu = false) {
   if (lat < GRANICE.lat[0] || lat > GRANICE.lat[1] || lon < GRANICE.lon[0] || lon > GRANICE.lon[1]) {
-    prikaziGresku("Izabrana tačka je van Crne Gore.");
-    // marker se vraća na posljednju ispravnu tačku, da mapa, forma i 3D prikaz ostanu usklađeni
-    if (marker) marker.setLatLng([Number(forma.lat.value), Number(forma.lon.value)]);
-    return;
+    return odbijLokaciju("Izabrana tačka je van Crne Gore.");
+  }
+  // Stvarnu granicu provjerava server (ista provjera kao pri izračunu)
+  try {
+    const { odg, podaci } = await zahtjev(`/api/lokacija?lat=${lat}&lon=${lon}`);
+    if (!odg.ok) return odbijLokaciju((podaci && podaci.greska) || "Lokacija nije provjerena.");
+    if (!podaci.u_crnoj_gori) return odbijLokaciju(podaci.poruka);
+  } catch (_) {
+    return odbijLokaciju("Lokacija nije provjerena (nema veze sa serverom).");
   }
   prikaziGresku("");
   forma.lat.value = lat.toFixed(4);

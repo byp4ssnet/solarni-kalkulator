@@ -91,6 +91,7 @@ svoju vrijednost.
 | Cijena struje i njen rast kroz godine | Eurostat (statistički zavod EU), skup podataka `nrg_pc_204`, Crna Gora – automatski |
 | Proizvodnja panela za tačnu lokaciju i krov | PVGIS, Zajednički istraživački centar Evropske komisije (JRC) – automatski |
 | Prognoza zračenja za naredne dane | Open-Meteo – automatski |
+| Granica Crne Gore (provjera lokacije i prikaz na mapi) | GISCO, geografski servis Eurostata, Countries 2020, razmjera 1:1.000.000 |
 | Emisija CO₂ po kWh struje u Crnoj Gori | Our World in Data / Ember (naučna baza podataka; nije državni izvor) – automatski |
 | Pad proizvodnje panela 0,5% godišnje | NREL (nacionalna laboratorija SAD), Jordan i Kurtz, *Progress in Photovoltaics*, 2013 |
 | Gubici sistema 14% | podrazumijevana vrijednost PVGIS-a |
