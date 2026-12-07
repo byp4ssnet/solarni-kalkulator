@@ -62,7 +62,11 @@ export function otvoriPrijavu(vrsta = "pitanje") {
     element("div", { className: "prijava__dugmad" }, posalji, odustani));
   dijalog.append(forma);
   document.body.append(dijalog);
-  odustani.addEventListener("click", () => { dijalog.close(); dijalog.remove(); });
+  // iOS prije 15.4 nema <dialog> (showModal/close): tada se prozor prikaže kao običan element
+  const imaDijalog = typeof dijalog.showModal === "function";
+  const zatvori = () => { if (imaDijalog && dijalog.open) dijalog.close(); dijalog.remove(); };
+  dijalog.addEventListener("close", () => dijalog.remove()); // i kad se zatvori tipkom Esc
+  odustani.addEventListener("click", zatvori);
   forma.addEventListener("submit", async (e) => {
     e.preventDefault();
     poruka.hidden = true;
@@ -76,11 +80,10 @@ export function otvoriPrijavu(vrsta = "pitanje") {
           detalji: { greska: posljednjaGreska, stranica: location.pathname, pregledac: navigator.userAgent },
         }),
       });
-      const p = await odg.json();
+      const p = await odg.json().catch(() => ({ greska: `Server trenutno nije dostupan (greška ${odg.status}).` }));
       if (!odg.ok) throw new Error(p.greska || "Slanje nije uspjelo.");
-      dijalog.close();
-      dijalog.remove();
-      obavijesti(p.poruka, { greska: false, trajanje: 6000 });
+      zatvori();
+      obavijesti(p.poruka || "Hvala, prijava je poslata.", { greska: false, trajanje: 6000 });
     } catch (err) {
       poruka.textContent = `${err.message} Ako problem ostane, pokušajte kasnije.`;
       poruka.hidden = false;
@@ -88,7 +91,8 @@ export function otvoriPrijavu(vrsta = "pitanje") {
       posalji.disabled = false;
     }
   });
-  dijalog.showModal();
+  if (imaDijalog) dijalog.showModal();
+  else { dijalog.setAttribute("open", ""); dijalog.classList.add("prijava--bez-modala"); }
   opis.focus();
 }
 
@@ -110,7 +114,14 @@ export async function zahtjev(url, opcije) {
   return { odg, podaci };
 }
 
+// Greške koje nisu iz aplikacije (dodaci pregledača, tuđe skripte, bezopasno upozorenje
+// "ResizeObserver loop" iz grafikona) ne smiju plašiti korisnika obavještenjem o grešci.
+const tudjaGreska = (e) =>
+  !e.filename || /ResizeObserver loop|^Script error/i.test(e.message || "") ||
+  !e.filename.startsWith(location.origin);
+
 window.addEventListener("error", (e) => {
+  if (tudjaGreska(e)) return;
   obavijesti("Došlo je do greške u aplikaciji. Osvježite stranicu; ako se ponovi, prijavite problem.",
     { detalji: { poruka: e.message, fajl: e.filename, red: e.lineno } });
 });

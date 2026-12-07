@@ -203,7 +203,7 @@ input[type=text] { display: block; width: 100%; margin-top: 6px; font: inherit; 
 .krov { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 22px; }
 @media (max-width: 980px) { .krov { grid-template-columns: minmax(0, 1fr); } }
 #scena3d { height: 440px; border-radius: 12px; overflow: hidden; background: #dfeaf2; border: 1px solid var(--linija); }
-#scena3d canvas { display: block; touch-action: none; width: 100% !important; height: 100% !important; }
+#scena3d canvas { display: block; touch-action: pan-y; width: 100% !important; height: 100% !important; }
 .krov > *, .lokacija > *, .dva > *, .grid-3 > * { min-width: 0; }
 .scena-hint { margin: 6px 0 10px; }
 .sunce-kontrole { display: grid; grid-template-columns: 170px 1fr auto; gap: 12px; align-items: end; }
@@ -419,3 +419,70 @@ dialog.prijava textarea, dialog.prijava input[type=email] { width: 100%; font: i
   padding: 12px 16px; margin: 0 0 16px;
 }
 @media print { .obavjestenja, dialog.prijava, .upozorenje-traka { display: none !important; } }
+
+/* ================= ISPRAVKE ZA SVE UREĐAJE (iOS, Android, računar; 320 px do 4K) ================= */
+/* svh = visina vidljivog dijela ekrana (iOS: bez trake pregledača); vh ostaje za starije pregledače */
+#scena3d { height: clamp(300px, 52vh, 560px); height: clamp(300px, 52svh, 560px); }
+#mapa { height: clamp(260px, 42vh, 460px); height: clamp(260px, 42svh, 460px); }
+@media (max-width: 600px) { #scena3d { height: clamp(280px, 62vw, 380px); } }
+/* položen telefon: prikazi ostavljaju mjesta da se stranica pomjera prstom */
+@media (max-height: 500px) and (orientation: landscape) {
+  #scena3d { height: 62vh; height: 62svh; }
+  #mapa { height: 55vh; height: 55svh; }
+}
+/* veliki ekrani: grafikoni i 3D prikaz rastu sa ekranom, a tekst ne ide u predugačke redove */
+@media (min-width: 1600px) {
+  .chart { height: clamp(300px, 18vw, 520px); }
+  #scena3d { height: clamp(440px, 55vh, 820px); height: clamp(440px, 55svh, 820px); }
+}
+.hint, .lead, .napomena p, .savjeti { max-width: 80ch; }
+.file input { max-width: 100%; }
+
+/* dodir (telefoni, tableti): iOS ne zumira polja od 16 px; veće površine za prst */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 1rem); }
+  .vodic-glas { font-size: 16px !important; }
+  .link { min-height: 44px; padding: 10px 6px; display: inline-flex; align-items: center; }
+  .obavjestenje__x { min-width: 44px; min-height: 44px; }
+  table.povrsi input[type=checkbox] { width: 26px; height: 26px; margin: 6px; }
+}
+/* na dodirnim ekranima "hover" boja ostane zalijepljena poslije dodira */
+@media (hover: none) {
+  .btn:hover { background: var(--sunce); }
+  .btn--sekundarno:hover { background: #fff; }
+  .vodic-dugmad button:hover { background: #fff; }
+}
+
+/* obavještenja: ne ispod notch-a / trake za početni ekran, i ne viša od ekrana */
+.obavjestenja {
+  right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+}
+/* prozor za prijavu na pregledačima bez <dialog> (iOS prije 15.4) */
+.prijava--bez-modala {
+  position: fixed; z-index: 10000; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0;
+  max-height: 90vh; overflow-y: auto; display: block;
+}
+
+/* vodič: poštuje notch i traku na dnu iPhone-a, nikad viši od ekrana */
+.vodic-panel {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
+}
+@media (max-width: 600px) { .vodic-panel { bottom: calc(10px + env(safe-area-inset-bottom)); } }
+/* položen telefon: panel uz desnu ivicu, da ne pokrije osvijetljeni dio */
+@media (max-height: 500px) and (orientation: landscape) {
+  .vodic-panel {
+    left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: min(360px, 46vw);
+    bottom: max(8px, env(safe-area-inset-bottom)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+    padding: 10px 12px;
+  }
+  .vodic-tekst { font-size: .88rem; margin: 4px 0 6px; }
+}
+
+/* štampa / PDF: grafikoni i tabele staju na papir */
+@media print {
+  .chart canvas { width: 100% !important; height: 100% !important; }
+  .tabela-omotac { overflow: visible; }
+  th, td { white-space: normal; }
+}

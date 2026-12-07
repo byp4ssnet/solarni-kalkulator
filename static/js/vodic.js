@@ -25,7 +25,14 @@ export const KORACI = [
     tekst: "Ovdje vidite kuću sa panelima na krovu. Sliku možete okretati mišem, ili prstom na telefonu, da je pogledate sa svih strana. Točkićem na mišu je približavate i udaljavate." },
   { cilj: ".krov__kontrole", naslov: "Oblik i veličina krova",
     tekst: "Sada izaberite kakav vam je krov, na primjer na dvije vode, na četiri vode ili ravan. Zatim upišite dužinu i širinu kuće u metrima. Ako ne znate tačno, slobodno upišite otprilike. Klizačima podešavate koliko je krov strm i na koju stranu svijeta gleda. Kalkulator sam rasporedi panele po krovu.",
-    akcija: async () => { klikni("label[for=t-cetvorovodni]"); await cekaj(2500); klikni("label[for=t-dvovodni]"); } },
+    // pokaže drugi oblik krova, pa vrati onaj koji je korisnik imao (vodič ne smije mijenjati unos)
+    akcija: async () => {
+      const prije = document.querySelector("input[name=tip_krova]:checked");
+      const drugi = prije && prije.id === "t-cetvorovodni" ? "t-dvovodni" : "t-cetvorovodni";
+      klikni(`label[for=${drugi}]`);
+      await cekaj(2500);
+      if (prije) prije.click(); else klikni("label[for=t-dvovodni]");
+    } },
   { cilj: "#tabela-povrsi", naslov: "Strane krova",
     tekst: "U ovoj tabeli je svaka strana krova i koliko panela na nju staje. Strana koja gleda na sjever dobija malo sunca, pa je kalkulator sam preskače. Najbolje su strane koje gledaju na jug." },
   { cilj: ".krov__3d", naslov: "Sunce i sjenke",
@@ -83,6 +90,18 @@ function najboljiGlas() {
 const PRIRODNI = "__prirodni__";
 const AUDIO_FASCIKLA = new URL("../audio/vodic/", import.meta.url);
 
+// 0,1 s tišine (WAV, 8 kHz, 8 bita) za otključavanje zvuka na iPhone-u
+const TISINA = (() => {
+  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const s = (o, t) => [...t].forEach((c, k) => (b[o + k] = c.charCodeAt(0)));
+  s(0, "RIFF"); v.setUint32(4, 36 + n, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, "data"); v.setUint32(40, n, true);
+  b.fill(128, 44);
+  let bin = ""; b.forEach((x) => (bin += String.fromCharCode(x)));
+  return "data:audio/wav;base64," + btoa(bin);
+})();
+
 export class Vodic {
   constructor() {
     this.i = 0;
@@ -95,11 +114,31 @@ export class Vodic {
     this.audio = new Audio();
     this.audio.preload = "auto";
     this.zavrsiAudio = null;
+    this.otkljucano = false;
+    this.manifestGotov = false;
     this.napravi();
-    fetch(new URL("manifest.json", AUDIO_FASCIKLA))
+    // Dok se manifest učitava, izbor ostaje na prirodnom glasu (na iPhone-u su glasovi pregledača
+    // dostupni odmah, pa bi se inače izbor prebacio na njih prije nego što stignu snimci).
+    this.ucitavanje = fetch(new URL("manifest.json", AUDIO_FASCIKLA))
       .then((o) => (o.ok ? o.json() : null))
-      .then((m) => { this.snimci = (m && m.koraci) || null; this.popuniGlasove(); })
-      .catch(() => { this.snimci = null; this.popuniGlasove(); });
+      .then((m) => { this.snimci = (m && m.koraci) || null; })
+      .catch(() => { this.snimci = null; })
+      .finally(() => { this.manifestGotov = true; this.popuniGlasove(); });
+  }
+
+  // iPhone/Safari pušta zvuk samo ako je pokrenut direktno klikom. Vodič snimak pušta tek poslije
+  // kratke pauze, pa se ovdje, u samom kliku, element "otključa" kratkom tišinom; poslije toga
+  // isti element smije puštati snimke i bez klika.
+  otkljucajZvuk() {
+    if (this.otkljucano) return;
+    const a = this.audio;
+    a.muted = true;
+    a.src = TISINA;
+    const p = a.play();
+    // pauza samo ako se još uvijek pušta tišina (a ne već prvi snimak)
+    const gotovo = () => { if (a.src === TISINA) a.pause(); a.muted = false; };
+    if (p && p.then) p.then(() => { this.otkljucano = true; gotovo(); }).catch(gotovo);
+    else gotovo();
   }
 
   // snimak za korak i, samo ako je napravljen baš za ovaj tekst
@@ -129,6 +168,8 @@ export class Vodic {
       </div>`;
     this.panel.addEventListener("click", (e) => {
       const a = e.target.closest("button")?.dataset.a;
+      // vodič otvoren sa linka čeka prvi dodir: tek tada smije zvuk (iPhone)
+      if (this.cekaStart && (a === "pauza" || a === "dalje")) { this.pokreni(); return; }
       if (a === "nazad") this.idi(this.i - 1);
       if (a === "dalje") this.idi(this.i + 1);
       if (a === "pauza") this.prekidac();
@@ -147,6 +188,7 @@ export class Vodic {
     } else this.popuniGlasove();
     window.addEventListener("keydown", (e) => {
       if (!this.aktivan) return;
+      if (document.querySelector("dialog[open]")) return; // Esc zatvara otvoreni prozor, ne vodič
       if (e.key === "Escape") this.zatvori();
       if (e.key === "ArrowRight") this.idi(this.i + 1);
       if (e.key === "ArrowLeft") this.idi(this.i - 1);
@@ -158,36 +200,69 @@ export class Vodic {
     const glasovi = dostupniGlasovi();
     this.glas = this.glas || najboljiGlas();
     const opcije = [];
-    if (this.snimci) opcije.push(`<option value="${PRIRODNI}">Prirodni glas (preporučeno)</option>`);
+    if (this.snimci || !this.manifestGotov) opcije.push(`<option value="${PRIRODNI}">Prirodni glas (preporučeno)</option>`);
     glasovi.forEach((v) => {
       const ime = v.name.replace(/^Microsoft /, "").replace(/[<>&"]/g, "");
       opcije.push(`<option value="${v.name.replace(/"/g, "&quot;")}">${ime}</option>`);
     });
     this.izborGlasa.innerHTML = opcije.join("") || '<option value="">(nema glasa za naš jezik)</option>';
-    if (this.izbor === PRIRODNI && !this.snimci && this.glas) this.izbor = this.glas.name;
+    if (this.izbor === PRIRODNI && this.manifestGotov && !this.snimci && this.glas) this.izbor = this.glas.name;
     if (this.izbor !== PRIRODNI && this.snimci && !glasovi.some((v) => v.name === this.izbor)) this.izbor = PRIRODNI;
     this.izborGlasa.value = this.izbor;
   }
 
-  pokreni() {
+  prikaziPanel() {
+    const bioAktivan = this.aktivan;
     this.aktivan = true;
     document.body.classList.add("vodic-aktivan");
     this.svjetlo.style.display = "block";
     this.panel.style.display = "block";
-    this.prati();
+    // stranica se pomjera tako da osvijetljeni dio ne ostane ispod panela vodiča
+    document.documentElement.style.scrollPaddingBottom = `${this.panel.offsetHeight + 16}px`;
+    if (!bioAktivan) this.prati(); // jedna petlja praćenja, ne dvije
+  }
+
+  // Mora se pozvati iz klika/dodira (iPhone inače ne pušta zvuk)
+  pokreni() {
+    this.otkljucajZvuk();
+    if ("speechSynthesis" in window) {
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
+    }
+    this.cekaStart = false;
+    this.pauza = false;
+    this.panel.querySelector('[data-a="pauza"]').textContent = "❚❚";
+    this.prikaziPanel();
     this.idi(0);
+  }
+
+  // Otvara vodič bez zvuka i čeka da korisnik dodirne ▶ (link ?vodic=1, bez klika na stranici)
+  ponudi() {
+    if (this.aktivan) return;
+    this.cekaStart = true;
+    this.pauza = true;
+    this.i = 0;
+    const k = KORACI[0];
+    this.panel.querySelector(".vodic-naslov").textContent = k.naslov;
+    this.panel.querySelector(".vodic-broj").textContent = `1 / ${KORACI.length}`;
+    this.panel.querySelector(".vodic-tekst").textContent = "Dodirnite dugme ▶ Pokreni da vodič krene, sa glasom.";
+    this.panel.querySelector(".vodic-traka i").style.width = "0%";
+    this.panel.querySelector('[data-a="pauza"]').textContent = "▶︎ Pokreni";
+    this.prikaziPanel();
   }
 
   zatvori() {
     this.aktivan = false;
+    this.cekaStart = false;
     this.utisaj();
     this.izlaz();
     document.body.classList.remove("vodic-aktivan");
+    document.documentElement.style.scrollPaddingBottom = "";
     this.svjetlo.style.display = "none";
     this.panel.style.display = "none";
   }
 
   prekidac() {
+    if (this.cekaStart) { this.pokreni(); return; }
     this.pauza = !this.pauza;
     this.panel.querySelector('[data-a="pauza"]').textContent = this.pauza ? "▶︎ Nastavi" : "❚❚";
     if (this.pauza) {
@@ -201,7 +276,10 @@ export class Vodic {
 
   utisaj() {
     clearTimeout(this.tajmer);
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if ("speechSynthesis" in window) {
+      speechSynthesis.cancel();
+      speechSynthesis.resume(); // Chrome ostaje "pauziran" poslije cancel(), pa novi govor nikad ne krene
+    }
     this.audio.pause();
     if (this.zavrsiAudio) this.zavrsiAudio();
   }
@@ -238,7 +316,9 @@ export class Vodic {
     this.panel.querySelector(".vodic-traka i").style.width = `${((i + 1) / KORACI.length) * 100}%`;
 
     const e = document.querySelector(k.cilj);
-    if (e) e.scrollIntoView({ behavior: "smooth", block: e.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
+    const glatko = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.documentElement.style.scrollPaddingBottom = `${this.panel.offsetHeight + 16}px`;
+    if (e) e.scrollIntoView({ behavior: glatko, block: e.offsetHeight > window.innerHeight * 0.6 ? "start" : "center" });
     await cekaj(900);
     if (korak !== this.korakId) return;
     const akcija = k.akcija ? k.akcija() : null;
@@ -254,6 +334,10 @@ export class Vodic {
   }
 
   async govori(tekst, korak, i) {
+    if (this.zvuk && this.izbor === PRIRODNI && !this.manifestGotov) {
+      await Promise.race([this.ucitavanje, cekaj(4000)]);
+      if (korak !== this.korakId || !this.aktivan) return;
+    }
     const src = this.zvuk && this.izbor === PRIRODNI ? this.snimak(i, tekst) : null;
     if (src) {
       const uspjeh = await this.pustiSnimak(src, korak);
@@ -291,17 +375,34 @@ export class Vodic {
     }
     // rečenica po rečenica (neki pregledači prekidaju duge izgovore)
     const recenice = tekst.match(/[^.!?]+[.!?]*/g) || [tekst];
+    const pocetak = Date.now();
     return new Promise((gotovo) => {
-      let n = 0;
+      let n = 0, greske = 0, osigurac = null;
+      const kraj = () => {
+        clearTimeout(osigurac);
+        this.izgovor = null;
+        // pregledač je odbio govor (npr. iPhone bez dodira): vodič ne smije proletjeti kroz korake
+        const preostalo = Math.max(4000, tekst.length * 65) - (Date.now() - pocetak);
+        if (greske === recenice.length && preostalo > 0 && korak === this.korakId) cekaj(preostalo).then(gotovo);
+        else gotovo();
+      };
       const sljedeca = () => {
+        clearTimeout(osigurac);
         if (korak !== this.korakId || !this.aktivan) return gotovo();
-        if (n >= recenice.length) return gotovo();
-        const u = new SpeechSynthesisUtterance(recenice[n++].trim());
+        if (n >= recenice.length) return kraj();
+        const recenica = recenice[n++].trim();
+        const u = new SpeechSynthesisUtterance(recenica);
         u.voice = this.glas;
         u.lang = this.glas.lang;
         u.rate = 0.97;
         u.onend = sljedeca;
-        u.onerror = sljedeca;
+        u.onerror = () => { greske++; sljedeca(); };
+        this.izgovor = u; // referenca, da ga Chrome ne obriše prije kraja (pa onend nikad ne stigne)
+        // osigurač: ako onend nikad ne stigne, ide se dalje (ne dok je vodič pauziran)
+        const osiguraj = () => {
+          osigurac = setTimeout(() => (this.pauza ? osiguraj() : sljedeca()), Math.max(6000, recenica.length * 150));
+        };
+        osiguraj();
         speechSynthesis.speak(u);
       };
       sljedeca();

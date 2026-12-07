@@ -13,6 +13,17 @@ import { polozajSunca, lokalnoUUTC, minimalnaVisinaPodne } from "./sunce.js";
 const rad = (d) => (d * Math.PI) / 180;
 const deg = (r) => (r * 180) / Math.PI;
 
+// Oslobađa memoriju grafičke (geometrije i materijale) objekta i svega u njemu. Teksture se
+// ne diraju: zajedničke su (teksture()) i koriste se ponovo pri svakom crtanju.
+function oslobodi(objekat) {
+  objekat.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const m = o.material;
+    if (Array.isArray(m)) m.forEach((x) => x && x.dispose());
+    else if (m) m.dispose();
+  });
+}
+
 // ---------------------------------------------------------------- geometrija površina
 // Svaka površina: polygon u lokalnim 2D koordinatama (u = duž strehe, v = uz nagib od strehe),
 // plus 3D baza (O = sredina strehe, U, V, N) u koordinatama kuće.
@@ -271,26 +282,43 @@ export class Konfigurator {
     this.scena.fog = new THREE.Fog(0xe2edf5, 70, 160);
     this.kamera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
     this.kamera.position.set(19, 14, 23);
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    // Telefoni (prst kao pokazivač): lakša podešavanja, da slabiji GPU i stariji iPhone ne izgube WebGL.
+    // preserveDrawingBuffer nije potreban: slika() crta i čita platno u istom koraku.
+    const mobilni = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !mobilni || window.devicePixelRatio < 2 });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     kontejner.appendChild(this.renderer.domElement);
+    const platno = this.renderer.domElement;
+    // WebGL se na telefonu može izgubiti (malo memorije, aplikacija u pozadini): pokušaj obnove
+    platno.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.izgubljen = true; });
+    platno.addEventListener("webglcontextrestored", () => { this.izgubljen = false; this.izgradi(false); this.osvjezi(); });
 
-    this.kontrole = new OrbitControls(this.kamera, this.renderer.domElement);
+    this.kontrole = new OrbitControls(this.kamera, platno);
     this.kontrole.target.set(0, 3.5, 0);
     this.kontrole.maxPolarAngle = rad(86);
     this.kontrole.minDistance = 8;
     this.kontrole.maxDistance = 80;
     this.kontrole.enableDamping = true;
+    // Prst koji ide gore-dolje preko 3D prikaza pomjera stranicu (ne zarobi korisnika u prikazu);
+    // okretanje kuće ide prevlačenjem lijevo-desno, a približavanje sa dva prsta.
+    platno.style.touchAction = "pan-y";
+    // Na računaru točkić miša pomjera stranicu, a zumira tek kad se klikne na prikaz.
+    if (!mobilni) {
+      this.kontrole.enableZoom = false;
+      platno.addEventListener("pointerdown", () => { this.kontrole.enableZoom = true; });
+      platno.addEventListener("pointerleave", () => { this.kontrole.enableZoom = false; });
+    }
+    this.kontrole.addEventListener("change", () => this.osvjezi());
 
     this.nebeskoSvjetlo = new THREE.HemisphereLight(0xdbe9f7, 0x6f8a55, 0.75);
     this.scena.add(this.nebeskoSvjetlo);
     this.sunce = new THREE.DirectionalLight(0xfff1d6, 2.4);
     this.sunce.castShadow = true;
-    this.sunce.shadow.mapSize.set(2048, 2048);
+    this.sunce.shadow.mapSize.set(mobilni ? 1024 : 2048, mobilni ? 1024 : 2048);
     this.sunce.shadow.bias = -0.0004;
     this.sunce.shadow.normalBias = 0.02;
     Object.assign(this.sunce.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 });
@@ -309,12 +337,31 @@ export class Konfigurator {
     this.scena.add(this.kuca);
     this.putanja = null;
 
-    new ResizeObserver(() => this.velicina()).observe(kontejner);
+    if ("ResizeObserver" in window) new ResizeObserver(() => this.velicina()).observe(kontejner);
+    else window.addEventListener("resize", () => this.velicina());
     this.velicina();
     this.izgradi();
-    const petlja = () => { this.kontrole.update(); this.renderer.render(this.scena, this.kamera); requestAnimationFrame(petlja); };
+
+    // Crta se samo kad se nešto promijeni i samo dok je prikaz na ekranu (baterija, zagrijavanje telefona).
+    this.vidljiv = true;
+    this.treba = true;
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([e]) => { this.vidljiv = e.isIntersecting; if (this.vidljiv) this.treba = true; })
+        .observe(kontejner);
+    }
+    const petlja = () => {
+      requestAnimationFrame(petlja);
+      if (!this.vidljiv || this.izgubljen || document.hidden) return;
+      const kretanje = this.kontrole.update(); // true dok traje usporavanje okretanja
+      if (kretanje || this.treba) {
+        this.treba = false;
+        this.renderer.render(this.scena, this.kamera);
+      }
+    };
     petlja();
   }
+
+  osvjezi() { this.treba = true; }
 
   velicina() {
     const w = this.kontejner.clientWidth || 600, h = this.kontejner.clientHeight || 400;
@@ -323,6 +370,7 @@ export class Konfigurator {
     // na uskim ekranima kamera ide malo dalje, da cijela kuća stane u kadar
     this.kamera.fov = w < 520 ? 52 : 40;
     this.kamera.updateProjectionMatrix();
+    this.osvjezi();
   }
 
   natpis(tekst, boja = "#163a52") {
@@ -424,6 +472,7 @@ export class Konfigurator {
 
   izgradi(javi = true) {
     const k = this.k, t = teksture();
+    oslobodi(this.kuca); // bez ovoga svaki pomak klizača ostavlja geometrije u memoriji grafičke
     this.kuca.clear();
     this.kuca.rotation.y = this.ugaoRotacije();
     const L = k.duzina, W = k.sirina, h = k.visina;
@@ -608,7 +657,7 @@ export class Konfigurator {
     this.scena.fog.color.set(iznad ? 0xe2edf5 : 0x2a3946);
 
     // dnevna putanja sunca za izabrani dan
-    if (this.putanja) this.scena.remove(this.putanja);
+    if (this.putanja) { this.scena.remove(this.putanja); oslobodi(this.putanja); this.putanja = null; }
     const tacke = [];
     for (let m = 0; m <= 24 * 60; m += 10) {
       const p = polozajSunca(lokalnoUUTC(godina, k.mjesec, 21, Math.floor(m / 60), m % 60), k.lat, k.lon);
@@ -621,6 +670,7 @@ export class Konfigurator {
       this.scena.add(this.putanja);
     }
     this.polozaj = sp;
+    this.osvjezi();
     return sp;
   }
 

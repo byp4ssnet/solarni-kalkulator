@@ -1,16 +1,32 @@
 // Frontend: mapa, 3D krov, slanje forme, rezultati, grafikoni, prognoza, scenariji, PDF, aktuelni podaci.
 import { obavijesti, zahtjev } from "./podrska.js";
-import { Konfigurator } from "./krov3d.js";
 import { Vodic } from "./vodic.js";
+// krov3d.js (three.js sa CDN-a) se učitava posebno, ispod: ako je CDN blokiran ili spor,
+// ostatak aplikacije (mapa, forma, izračun) i dalje radi, samo bez 3D prikaza.
 
 const el = (id) => document.getElementById(id);
 const forma = el("forma");
 let posljednji = null; // posljednji izračun (za scenarije, PDF i provjeru zastarjelosti)
+// Glatko pomjeranje stranice samo ako korisnik nije u sistemu isključio animacije
+const glatko = () => (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+// Odgovor servera kao JSON; ako Cloudflare/server vrati HTML stranicu greške, poruka je razumljiva
+const kaoJson = (odg) => odg.json().catch(() => ({ greska: `Server trenutno nije dostupan (greška ${odg.status}).` }));
+// Broj iz polja; prihvata i decimalni zarez, a vrijednost drži u granicama polja
+function brojIzPolja(polje, podrazumijevano) {
+  const n = Number(String(polje.value).trim().replace(",", "."));
+  if (polje.value === "" || !Number.isFinite(n)) return podrazumijevano;
+  const min = polje.min !== "" ? Number(polje.min) : -Infinity, max = polje.max !== "" ? Number(polje.max) : Infinity;
+  const v = Math.min(max, Math.max(min, n));
+  if (v !== n) polje.value = v; // korisnik vidi ispravljenu vrijednost
+  return v;
+}
 
 // Kad se poslije izračuna promijeni lokacija, krov ili bilo koji unos, prikazani rezultati više ne
 // odgovaraju unosu: to se jasno označi dok korisnik ponovo ne klikne "Izračunaj".
-function oznaciZastarjeleRezultate() {
+function oznaciZastarjeleRezultate(e) {
   if (!posljednji) return;
+  // simulacija sunca (mjesec/sat) ne utiče na izračun
+  if (e && e.target && e.target.closest && e.target.closest("#sunce-mjesec, #sunce-sat, #sunce-animacija")) return;
   let traka = el("zastarjelo");
   if (!traka) {
     traka = document.createElement("p");
@@ -68,16 +84,20 @@ function odbijLokaciju(poruka) {
   if (marker) marker.setLatLng([Number(forma.lat.value), Number(forma.lon.value)]);
 }
 
+let lokacijaId = 0; // brzi klikovi: važi samo odgovor za posljednji klik
 async function postaviLokaciju(lat, lon, pomjeriMapu = false) {
+  const id = ++lokacijaId;
   if (lat < GRANICE.lat[0] || lat > GRANICE.lat[1] || lon < GRANICE.lon[0] || lon > GRANICE.lon[1]) {
     return odbijLokaciju("Izabrana tačka je van Crne Gore.");
   }
   // Stvarnu granicu provjerava server (ista provjera kao pri izračunu)
   try {
     const { odg, podaci } = await zahtjev(`/api/lokacija?lat=${lat}&lon=${lon}`);
+    if (id !== lokacijaId) return;
     if (!odg.ok) return odbijLokaciju((podaci && podaci.greska) || "Lokacija nije provjerena.");
     if (!podaci.u_crnoj_gori) return odbijLokaciju(podaci.poruka);
   } catch (_) {
+    if (id !== lokacijaId) return;
     return odbijLokaciju("Lokacija nije provjerena (nema veze sa serverom).");
   }
   prikaziGresku("");
@@ -138,8 +158,8 @@ function procitajKrov() {
   el("nosaci-polje").hidden = tip !== "ravni";
   return {
     tip,
-    duzina: Number(el("k-duzina").value) || 10,
-    sirina: Number(el("k-sirina").value) || 8,
+    duzina: brojIzPolja(el("k-duzina"), 10),
+    sirina: brojIzPolja(el("k-sirina"), 8),
     nagib: Number(el("k-nagib").value),
     nagibNosaca: Number(el("k-nosaci").value),
     azimut: Number(el("k-azimut").value),
@@ -153,14 +173,16 @@ function prikaziKlizace() {
   el("k-azimut-prikaz").textContent = `${nazivPravca(az)} (${az}°)`;
 }
 
-try {
+import("./krov3d.js").then(({ Konfigurator }) => {
   konf = new Konfigurator(el("scena3d"), prikaziPovrsi);
-  konf.postavi(procitajKrov());
-} catch (e) {
-  el("scena3d").innerHTML = '<p class="hint" style="padding:20px">3D prikaz nije dostupan u ovom pregledaču (potreban je WebGL).</p>';
-  obavijesti("3D prikaz krova nije dostupan u ovom pregledaču, pa se površine krova ne mogu izabrati. " +
-    "Probajte noviji pregledač ili prijavite problem.", { detalji: { greska: String(e) } });
-}
+  konf.postavi({ ...procitajKrov(), lat: Number(forma.lat.value) || 42.4411, lon: Number(forma.lon.value) || 19.2636 });
+  osvjeziSunce();
+}).catch((e) => {
+  el("scena3d").innerHTML = '<p class="hint" style="padding:20px">3D prikaz nije dostupan u ovom pregledaču ili mreži. ' +
+    "Ostatak kalkulatora radi normalno.</p>";
+  obavijesti("3D prikaz krova nije dostupan, pa se površine krova ne mogu birati ručno. " +
+    "Probajte noviji pregledač ili drugu mrežu, ili prijavite problem.", { detalji: { greska: String(e) } });
+});
 
 function primijeniKrov() {
   if (!konf) return;
@@ -224,22 +246,44 @@ function prikaziGresku(poruka) {
 
 let grafikon = null, grafikonTok = null;
 
+// Polja sa brojem koje pregledač nije mogao pročitati (npr. "0,12" u Firefox-u/Safariju, ili
+// slovo): pregledač tada šalje prazno polje, pa bi izračun tiho uzeo početnu vrijednost.
+function neispravnoBrojnoPolje() {
+  for (const inp of forma.querySelectorAll("input[type=number]")) {
+    if (inp.closest("[hidden]")) continue;
+    if (inp.validity && inp.validity.badInput) return inp;
+  }
+  return null;
+}
+
 forma.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (el("dugme").disabled) return; // dvostruki klik
   prikaziGresku("");
+  const los = neispravnoBrojnoPolje();
+  if (los) {
+    const naziv = (los.closest("label") ? los.closest("label").textContent : "").replace(/\s+/g, " ").trim();
+    prikaziGresku(`Broj u polju „${naziv || "unos"}“ nije ispravan. Upišite samo cifre, a za decimale koristite tačku (npr. 0.12).`);
+    los.focus();
+    return;
+  }
   const dugme = el("dugme");
   dugme.disabled = true;
   dugme.textContent = "Računam…";
   try {
+    const krov = procitajKrov(); // krov kakav je bio u trenutku izračuna (za scenarije i PDF)
     // zahtjev(): greške servera i mreže prikazuje kao obavještenje sa prijavom podršci
     const { odg, podaci } = await zahtjev("/api/izracunaj", { method: "POST", body: new FormData(forma) });
     if (!odg.ok) throw new Error((podaci && podaci.greska) || "Greška na serveru.");
+    podaci.krov = krov;
+    podaci.slikaKrova = null;
     posljednji = podaci;
     prikaziRezultate(podaci);
+    if (konf) { try { podaci.slikaKrova = konf.slika(); } catch (_) { /* slika nije obavezna */ } }
     ucitajPrognozu(podaci);
     ucitajProtekle(podaci);
     ucitajStatistiku();
-    el("rezultati").scrollIntoView({ behavior: "smooth", block: "start" });
+    el("rezultati").scrollIntoView({ behavior: glatko(), block: "start" });
   } catch (err) {
     prikaziGresku(err.message);
   } finally {
@@ -368,7 +412,8 @@ function nacrtajTok(r) {
     : `Investicija se ne vraća u toku vijeka trajanja panela (${r.pretpostavke.vijek_godina} godina).`) + baterijaTekst);
 }
 
-async function ucitajPrognozu({ rezultat, ulaz }) {
+async function ucitajPrognozu(izracun) {
+  const { rezultat, ulaz } = izracun;
   const kutija = el("prognoza"), savjeti = el("savjeti");
   kutija.innerHTML = '<p class="hint">Učitavanje prognoze…</p>';
   savjeti.innerHTML = "";
@@ -378,7 +423,8 @@ async function ucitajPrognozu({ rezultat, ulaz }) {
       body: JSON.stringify({ lat: ulaz.lat, lon: ulaz.lon,
         povrsi: rezultat.povrsi.map((p) => ({ azimut: p.azimut, nagib: p.nagib, kwp: p.snaga_kwp })) }),
     });
-    const p = await odg.json();
+    const p = await kaoJson(odg);
+    if (izracun !== posljednji) return; // u međuvremenu je pokrenut novi izračun
     if (!odg.ok) throw new Error(p.greska);
     const max = Math.max(...p.dani.map((d) => d.proizvodnja_kwh), 1);
     kutija.innerHTML = "";
@@ -395,6 +441,7 @@ async function ucitajPrognozu({ rezultat, ulaz }) {
     });
     p.savjeti.forEach((s) => { const li = document.createElement("li"); li.textContent = s; savjeti.append(li); });
   } catch (err) {
+    if (izracun !== posljednji) return;
     kutija.innerHTML = "";
     const pp = document.createElement("p");
     pp.className = "hint";
@@ -404,7 +451,8 @@ async function ucitajPrognozu({ rezultat, ulaz }) {
 }
 
 let grafikonProtekli = null;
-async function ucitajProtekle({ rezultat, ulaz }) {
+async function ucitajProtekle(izracun) {
+  const { rezultat, ulaz } = izracun;
   const sazetak = el("protekli-sazetak");
   sazetak.textContent = "Učitavanje…";
   try {
@@ -413,7 +461,8 @@ async function ucitajProtekle({ rezultat, ulaz }) {
       body: JSON.stringify({ lat: ulaz.lat, lon: ulaz.lon,
         povrsi: rezultat.povrsi.map((p) => ({ azimut: p.azimut, nagib: p.nagib, kwp: p.snaga_kwp })) }),
     });
-    const p = await odg.json();
+    const p = await kaoJson(odg);
+    if (izracun !== posljednji) return;
     if (!odg.ok) throw new Error(p.greska);
     const razlika = p.procenat_prosjeka - 100;
     const juce = p.juce;
@@ -443,6 +492,7 @@ async function ucitajProtekle({ rezultat, ulaz }) {
       },
     });
   } catch (err) {
+    if (izracun !== posljednji) return;
     sazetak.textContent = `Podaci za protekle dane trenutno nisu dostupni. ${err.message || ""}`;
   }
 }
@@ -499,7 +549,8 @@ function prikaziScenarije() {
 
 el("sacuvaj-scenario").addEventListener("click", () => {
   if (!posljednji) return;
-  const r = posljednji.rezultat, k = procitajKrov();
+  // krov iz trenutka izračuna, da opis odgovara brojevima (i kad je unos poslije promijenjen)
+  const r = posljednji.rezultat, k = posljednji.krov || procitajKrov();
   const tipovi = { dvovodni: "Dvovodni", cetvorovodni: "Četvorovodni", jednovodni: "Jednovodni", ravni: "Ravni" };
   const s = {
     krov: `${tipovi[k.tip]}, ${k.duzina}×${k.sirina} m, ${k.tip === "ravni" ? k.nagibNosaca : k.nagib}°, ${nazivPravca(k.azimut)}` +
@@ -512,21 +563,41 @@ el("sacuvaj-scenario").addEventListener("click", () => {
   if (scenariji.length > 4) scenariji.shift();
   sacuvajScenarije();
   prikaziScenarije();
-  el("scenariji").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  el("scenariji").scrollIntoView({ behavior: glatko(), block: "nearest" });
 });
 el("obrisi-scenarije").addEventListener("click", () => { scenariji = []; sacuvajScenarije(); prikaziScenarije(); });
 prikaziScenarije();
 
 // ======================================================================== PDF IZVJEŠTAJ
+// Grafikoni (Chart.js) se prije i poslije štampe prilagode veličini papira, odnosno ekrana
+const promijeniVelicinuGrafikona = () => {
+  if (window.Chart && Chart.instances) Object.values(Chart.instances).forEach((c) => c.resize());
+};
+window.addEventListener("beforeprint", promijeniVelicinuGrafikona);
+window.addEventListener("afterprint", promijeniVelicinuGrafikona);
+
 el("pdf").addEventListener("click", () => {
   if (!posljednji) return;
-  const u = posljednji.ulaz, k = procitajKrov();
+  const u = posljednji.ulaz, k = posljednji.krov || procitajKrov();
   el("print-datum").textContent = `Izrađeno: ${new Date().toLocaleString("sr-Latn-ME")} · Solarni kalkulator za Crnu Goru`;
   el("print-ulaz").textContent =
     `Lokacija: ${broj(u.lat, 4)}, ${broj(u.lon, 4)} (opština ${u.grad}). Krov: ${k.tip}, ${k.duzina} × ${k.sirina} m, ` +
     `nagib ${k.tip === "ravni" ? k.nagibNosaca : k.nagib}°, prednja strana: ${nazivPravca(k.azimut)}.`;
-  if (konf) el("print-krov").src = konf.slika();
-  setTimeout(() => window.print(), 100);
+  // objašnjenja (zatvoreni <details>) se inače ne odštampaju
+  document.querySelectorAll("#rezultati details").forEach((d) => { d.open = true; });
+  const slika = el("print-krov");
+  const src = posljednji.slikaKrova || (konf ? konf.slika() : "");
+  // štampa tek kad je slika krova učitana (inače na iPhone-u ostane prazno mjesto)
+  if (src && slika.getAttribute("src") !== src) {
+    let gotovo = false;
+    const stampaj = () => { if (!gotovo) { gotovo = true; window.print(); } };
+    slika.onload = stampaj;
+    slika.onerror = stampaj;
+    slika.src = src;
+    setTimeout(stampaj, 1500);
+  } else {
+    window.print();
+  }
 });
 
 // ======================================================================== AKTUELNI PODACI I STATISTIKA
@@ -622,4 +693,9 @@ ucitajStatistiku();
 let vodic = null;
 const pokreniVodic = () => { vodic = vodic || new Vodic(); vodic.pokreni(); };
 el("pokreni-vodic").addEventListener("click", pokreniVodic);
-if (new URLSearchParams(location.search).has("vodic")) setTimeout(pokreniVodic, 1500);
+// Sa linka (?vodic=1) vodič se samo otvori i čeka dodir: telefoni (iPhone) ne puštaju zvuk bez dodira.
+if (new URLSearchParams(location.search).has("vodic")) {
+  setTimeout(() => { vodic = vodic || new Vodic(); vodic.ponudi(); }, 1000);
+}
+
+window.__aplikacijaRadi = true; // za provjeru u index.html (stari pregledači)

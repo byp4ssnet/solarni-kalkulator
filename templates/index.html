@@ -10,6 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="{{ staticki_url('css/style.css') }}">
+  {# Stariji pregledači (iOS ispod 16.4, stari Firefox) ne znaju za importmap, pa bez ovoga aplikacija
+     uopšte ne radi; skripta se aktivira samo kad je potrebna. #}
+  <script async src="https://ga.jspm.io/npm:es-module-shims@1.10.0/dist/es-module-shims.js" crossorigin="anonymous"></script>
   {# lokalni moduli -> ista adresa sa ?v=verzija, da keš nikad ne vrati staru verziju (app.py, _staticki_fajlovi) #}
   <script type="importmap">
     { "imports": {
@@ -386,5 +389,19 @@
     document.getElementById("podrska-link").addEventListener("click", () => otvoriPrijavu("pitanje"));
   </script>
   <script type="module" src="{{ staticki_url('js/app.js') }}"></script>
+  <script>
+    // Ako se aplikacija ne pokrene (vrlo star pregledač, blokirana mreža), korisnik to mora vidjeti,
+    // umjesto da dugmad tiho ne rade.
+    setTimeout(function () {
+      if (window.__aplikacijaRadi) return;
+      var p = document.createElement("p");
+      p.className = "upozorenje-traka";
+      p.setAttribute("role", "alert");
+      p.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:9999;margin:0";
+      p.textContent = "Kalkulator se nije učitao do kraja. Osvježite stranicu, a ako se ponovi, " +
+        "ažurirajte pregledač (iPhone: iOS 16.4 ili noviji) ili probajte drugi pregledač.";
+      document.body.appendChild(p);
+    }, 12000);
+  </script>
 </body>
 </html>
