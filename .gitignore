@@ -5,3 +5,4 @@ venv/
 podaci/baza.sqlite3
 .env
 logs/
+backup/

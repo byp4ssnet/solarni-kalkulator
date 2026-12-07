@@ -383,10 +383,22 @@ def api_statistika():
 
 
 # ------------------------------------------------------------------ podrška i greške
+def adresa_klijenta():
+    """
+    IP adresa posjetioca (za ograničenje broja prijava). Iza Cloudflare Tunnel-a svi zahtjevi dolaze sa
+    127.0.0.1, pa se tada (IZA_CLOUDFLARE=1 u .env) uzima zaglavlje CF-Connecting-IP. Zaglavlju se vjeruje
+    samo za zahtjeve koji stižu lokalno (od cloudflared-a), da ga niko spolja ne može lažirati.
+    """
+    adresa = request.remote_addr or "?"
+    if os.environ.get("IZA_CLOUDFLARE") == "1" and adresa in ("127.0.0.1", "::1"):
+        return request.headers.get("CF-Connecting-IP", adresa)
+    return adresa
+
+
 @app.post("/api/podrska")
 def api_podrska():
     try:
-        broj = podrska.sacuvaj(request.get_json(silent=True), request.remote_addr or "?")
+        broj = podrska.sacuvaj(request.get_json(silent=True), adresa_klijenta())
     except podrska.GreskaPrijave as e:
         return jsonify({"greska": str(e)}), 400
     return jsonify({"broj": broj, "poruka": f"Prijava #{broj} je primljena. Hvala!"})

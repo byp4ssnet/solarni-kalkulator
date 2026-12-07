@@ -664,3 +664,16 @@ def test_granica_crne_gore(klijent):
     assert klijent.get("/api/lokacija?lat=42.4520&lon=18.4290").json["u_crnoj_gori"] is False
     assert klijent.get("/api/lokacija?lat=42.4531&lon=18.5375").json == {"u_crnoj_gori": True, "opstina": "Herceg Novi"}
     assert klijent.post("/api/izracunaj", data=forma(lat="42.6507", lon="18.0944")).status_code == 400
+
+
+def test_adresa_klijenta_iza_cloudflare(monkeypatch):
+    with aplikacija.app.test_request_context("/", environ_base={"REMOTE_ADDR": "127.0.0.1"},
+                                             headers={"CF-Connecting-IP": "1.2.3.4"}):
+        monkeypatch.setenv("IZA_CLOUDFLARE", "")
+        assert aplikacija.adresa_klijenta() == "127.0.0.1"   # bez podešavanja zaglavlje se ignoriše
+        monkeypatch.setenv("IZA_CLOUDFLARE", "1")
+        assert aplikacija.adresa_klijenta() == "1.2.3.4"
+    # zahtjevu spolja (ne od lokalnog cloudflared-a) zaglavlje se ne vjeruje, da se ne može lažirati
+    with aplikacija.app.test_request_context("/", environ_base={"REMOTE_ADDR": "9.9.9.9"},
+                                             headers={"CF-Connecting-IP": "1.2.3.4"}):
+        assert aplikacija.adresa_klijenta() == "9.9.9.9"

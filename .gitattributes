@@ -1,3 +1,4 @@
 # Windows skripte moraju imati CRLF kraj reda, a shell skripte LF
 *.bat text eol=crlf
 *.sh text eol=lf
+*.ps1 text eol=crlf

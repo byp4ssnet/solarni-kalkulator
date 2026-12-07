@@ -196,6 +196,7 @@ GitHub** (naveden je u `.gitignore`).
 | `DNEVNIK_FAJL` | događaji se upisuju i u fajl (JSON linije), npr. za Grafana Alloy |
 | `GITHUB_TOKEN`, `GITHUB_REPO` | prijave i greške servera automatski otvaraju GitHub Issue |
 | `PODRSKA_TOKEN` | lozinka za pregled prijava na `/api/podrska/prijave?token=...` |
+| `IZA_CLOUDFLARE` | `1` kad aplikacija radi iza Cloudflare Tunnel-a (prava IP adresa posjetioca za ograničenje prijava) |
 
 ### Prijave problema i praćenje
 
@@ -214,8 +215,12 @@ Pošto je repozitorijum javan, korisnik je u formi upozoren da je opis prijave j
 
 ### Objava na internetu
 
-Aplikacija radi na svakom serveru sa Pythonom: `pip install -r requirements.txt`, pa `gunicorn app:app`
-(Linux) ili `python app.py` iza obrnutog proksija. Za Render.com je pripremljen `render.yaml`.
+**Windows server (stalni rad, sopstveni domen preko Cloudflare Tunnel-a):** uputstvo korak po korak je u
+[`deploy/windows/UPUTSTVO.md`](deploy/windows/UPUTSTVO.md); skripta `deploy/windows/instaliraj.ps1` napravi servis koji
+se sam pali i restartuje, i dnevnu rezervnu kopiju baze.
+
+**Linux:** `pip install -r requirements.txt`, pa `gunicorn app:app` ili `python server.py` (Waitress) iza obrnutog
+proksija. Za Render.com je pripremljen `render.yaml`.
 
 ---
 
