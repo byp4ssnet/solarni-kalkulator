@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+podaci/baza.sqlite3
+.env
+logs/

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="sr-ME">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a3d">
+  <title>Solarni kalkulator · Crna Gora</title>
+  <meta name="description" content="Izračunajte proizvodnju, uštedu, povrat investicije i izbjegnuti CO₂ solarne elektrane na krovu u Crnoj Gori.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script type="importmap">
+    { "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body data-javne-prijave="{{ 1 if javne_prijave else 0 }}">
+  <header class="hero">
+    <div class="hero__sun" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Zelena agenda · Energetska tranzicija</p>
+      <h1>Koliko struje može da proizvede <em>vaš krov</em>?</h1>
+      <p class="lead">Označite kuću na mapi, složite krov u 3D prikazu i unesite potrošnju. Aplikacija koristi
+        satelitske podatke o zračenju (PVGIS), prognozu (Open-Meteo) i zvanične cijene (Eurostat) i računa
+        proizvodnju, uštedu, povrat investicije i izbjegnuti CO₂.</p>
+      <nav class="hero-nav" aria-label="Pomoć">
+        <button type="button" class="glavno" id="pokreni-vodic">▶ Vodič kroz aplikaciju</button>
+        <a class="sporedno" href="{{ url_for('koriscenje') }}">Korišćenje i video uputstvo</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="print-zaglavlje">
+    <h1>Izvještaj: solarna elektrana na krovu</h1>
+    <p id="print-datum"></p>
+  </div>
+
+  <main class="wrap koraci">
+    <form id="forma" novalidate>
+      <!-- 1. LOKACIJA -->
+      <section class="card korak">
+        <h2><span class="broj">1</span> Lokacija</h2>
+        <div class="lokacija">
+          <div id="mapa" aria-label="Mapa Crne Gore - kliknite na lokaciju kuće"></div>
+          <div class="lokacija__strana">
+            <label>Brzi izbor opštine
+              <select id="opstina">
+                {% for g, k in gradovi.items() %}<option value="{{ k[0] }},{{ k[1] }}" {% if g == 'Podgorica' %}selected{% endif %}>{{ g }}</option>{% endfor %}
+              </select>
+            </label>
+            <p class="hint">Kliknite na mapi tačno na svoju kuću (ili prevucite marker). Zračenje se računa za te koordinate.</p>
+            <dl class="koordinate">
+              <dt>Geografska širina</dt><dd id="prikaz-lat">42,4411</dd>
+              <dt>Geografska dužina</dt><dd id="prikaz-lon">19,2636</dd>
+              <dt>Najbliža opština</dt><dd id="prikaz-opstina">Podgorica</dd>
+            </dl>
+            <input type="hidden" name="lat" value="42.4411">
+            <input type="hidden" name="lon" value="19.2636">
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. KROV -->
+      <section class="card korak">
+        <h2><span class="broj">2</span> Krov</h2>
+        <div class="krov">
+          <div class="krov__3d">
+            <div id="scena3d" aria-label="3D prikaz kuće i krova"></div>
+            <p class="hint scena-hint">Prevucite mišem da okrenete prikaz, točkić za zum. S = sjever, J = jug.</p>
+            <div class="sunce-kontrole">
+              <label>Mjesec
+                <select id="sunce-mjesec">
+                  {% for m in ['Januar','Februar','Mart','April','Maj','Jun','Jul','Avgust','Septembar','Oktobar','Novembar','Decembar'] %}
+                  <option value="{{ loop.index }}" {% if loop.index == 6 %}selected{% endif %}>{{ m }} (21.)</option>{% endfor %}
+                </select>
+              </label>
+              <label class="klizac">Vrijeme: <output id="sunce-sat-prikaz">12:00</output>
+                <input type="range" id="sunce-sat" min="4" max="21" step="0.25" value="12">
+              </label>
+              <button type="button" class="btn btn--mali btn--sekundarno" id="sunce-animacija">▶ Dan</button>
+              <p class="hint" id="sunce-info"></p>
+            </div>
+          </div>
+
+          <div class="krov__kontrole">
+            <div class="field"><span class="field__label" id="tip-naslov">Tip krova</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="tip-naslov">
+                {% for v, n in [('dvovodni','Dvovodni'),('cetvorovodni','Četvorovodni'),('jednovodni','Jednovodni'),('ravni','Ravni')] %}
+                <input type="radio" name="tip_krova" id="t-{{ v }}" value="{{ v }}" {% if v == 'dvovodni' %}checked{% endif %}>
+                <label for="t-{{ v }}">{{ n }}</label>{% endfor %}
+              </div>
+            </div>
+            <div class="row">
+              <label>Dužina kuće (m)<input type="number" id="k-duzina" value="10" min="3" max="40" step="0.5"></label>
+              <label>Širina kuće (m)<input type="number" id="k-sirina" value="8" min="3" max="30" step="0.5"></label>
+            </div>
+            <label class="klizac" id="nagib-polje">Nagib krova: <output id="k-nagib-prikaz">30°</output>
+              <input type="range" id="k-nagib" min="5" max="50" step="1" value="30">
+            </label>
+            <label class="klizac" id="nosaci-polje" hidden>Nagib nosača panela: <output id="k-nosaci-prikaz">15°</output>
+              <input type="range" id="k-nosaci" min="0" max="35" step="1" value="15">
+            </label>
+            <label class="klizac">Orijentacija prednje strane: <output id="k-azimut-prikaz">jug (0°)</output>
+              <input type="range" id="k-azimut" min="-180" max="180" step="5" value="0">
+            </label>
+            <div class="row">
+              <label>Snaga panela (Wp)<input type="number" name="panel_wp" id="k-wp" value="{{ cfg.PANEL_WP }}" min="100" max="1000" step="5"></label>
+              <label>Dimenzije panela (m)<input type="text" id="k-dim" value="{{ cfg.PANEL_DUZINA_M }} × {{ cfg.PANEL_SIRINA_M }}" readonly></label>
+            </div>
+
+            <div class="tabela-omotac"><table class="povrsi" id="tabela-povrsi">
+              <thead><tr><th>Koristi</th><th>Površina</th><th>Orijentacija</th><th>Nagib</th><th>m²</th><th>Max panela</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+            <p class="hint" id="krov-sazetak"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. POTROŠNJA -->
+      <section class="card korak">
+        <h2><span class="broj">3</span> Potrošnja</h2>
+        <div class="grid-3">
+          <label>Prosječno mjesečno (kWh)
+            <input type="number" name="potrosnja" value="450" min="10" step="10">
+          </label>
+          <label>Profil potrošnje
+            <select name="profil">
+              <option value="ravnomjerno">Ravnomjerno tokom godine</option>
+              <option value="grijanje_struja">Grijanje na struju (zima)</option>
+              <option value="klima_ljeto">Klima uređaji (ljeto)</option>
+            </select>
+          </label>
+          <label class="file">ili CSV sa 12 mjesečnih očitavanja
+            <input type="file" name="csv_brojilo" accept=".csv,.txt">
+          </label>
+          <label>Mjerenje (piše na računu)
+            <select name="mjerenje" id="mjerenje">
+              <option value="dvotarifno">Dvotarifno (viša i niža tarifa)</option>
+              <option value="jednotarifno">Jednotarifno</option>
+            </select>
+          </label>
+          <label class="samo-dvotarifno">Udio potrošnje u nižoj tarifi (%)
+            <input type="number" name="udio_nt" id="udio-nt" min="0" max="100" step="0.1" required placeholder="sa računa">
+          </label>
+          <label class="samo-dvotarifno">Vrsta brojila
+            <select name="brojilo">
+              <option value="novo">Novo brojilo (niža tarifa 23-07 h)</option>
+              <option value="staro">Staro brojilo (ljeti niža tarifa 00-08 h)</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="opcija" id="tarifa-polja">
+          <legend>Stavke sa vašeg EPCG računa (cijena bez PDV-a, kolona „Cijena €“)</legend>
+          <p class="hint">Cijene se razlikuju po kategoriji i tarifnom modelu, pa upišite one sa <strong>svog</strong> računa.
+            Početne vrijednosti su sa jednog računa za 10/2026 (0,4 kV domaćinstva, dvotarifno, model OSNOVNI) i važe samo za tu kategoriju.
+            Kod jednotarifnog mjerenja upišite cijene u kolonu „viša tarifa / jednotarifno“.</p>
+          <div class="grid-3">
+            <label>Aktivna energija – viša tarifa / jednotarifno (€/kWh)<input type="number" name="t_aktivna_vt" value="{{ cfg.TARIFA.aktivna.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.aktivna.VT }}"></label>
+            <label class="samo-dvotarifno">Aktivna energija – niža tarifa (€/kWh)<input type="number" name="t_aktivna_nt" value="{{ cfg.TARIFA.aktivna.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Angaž. mrežnog kapaciteta – viša / jednotarifno (€/kWh)<input type="number" name="t_mreza_vt" value="{{ cfg.TARIFA.mrezni_kapacitet.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.mrezni_kapacitet.VT }}"></label>
+            <label class="samo-dvotarifno">Angaž. mrežnog kapaciteta – niža (€/kWh)<input type="number" name="t_mreza_nt" value="{{ cfg.TARIFA.mrezni_kapacitet.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Gubici u mreži – viša / jednotarifno (€/kWh)<input type="number" name="t_gubici_vt" value="{{ cfg.TARIFA.gubici.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.gubici.VT }}"></label>
+            <label class="samo-dvotarifno">Gubici u mreži – niža (€/kWh)<input type="number" name="t_gubici_nt" value="{{ cfg.TARIFA.gubici.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Fiksni dio mrežnog kapaciteta (€ mjesečno)<input type="number" name="t_fiksni" value="{{ cfg.TARIFA.fiksni_mjesecno }}" min="0" max="100" step="0.0001" required data-dvotarifno="{{ cfg.TARIFA.fiksni_mjesecno }}"></label>
+            <label>Naknada OIE2, preko {{ cfg.TARIFA.oie_prag_kwh }} kWh (€/kWh)<input type="number" name="t_oie2" value="{{ cfg.TARIFA.oie2 }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.oie2 }}"></label>
+          </div>
+        </fieldset>
+        <p class="hint samo-dvotarifno">Na računu EPCG, u „Pregledu potrošnje“, piše potrošnja u nižoj i višoj tarifi. Udio niže tarife =
+          niža / (niža + viša) × 100. Viša i niža tarifa se po zakonu obračunavaju odvojeno (Zakon o korišćenju energije
+          iz obnovljivih izvora, čl. 66), pa bez ovog podatka tačan obračun nije moguć. Nedjeljom je niža tarifa cijeli dan.</p>
+        <fieldset class="opcija">
+          <legend><label class="check"><input type="checkbox" name="ev" value="1" id="ev"> Punim električni automobil kod kuće</label></legend>
+          <div class="grid-3" id="ev-polja" hidden>
+            <label>Pređeno godišnje (km)<input type="number" name="ev_km" value="10000" min="0" step="500"></label>
+            <label>Potrošnja (kWh/100 km)<input type="number" name="ev_kwh_100km" value="{{ cfg.EV_KWH_PO_100KM }}" min="5" max="50" step="0.5"></label>
+            <p class="hint">Upišite potrošnju svog automobila. Početna vrijednost je prosjek stvarne potrošnje iz naučnog
+              rada Weiss i sar., Sustainability 2024, 16(17), 7529 (21 ± 4 kWh/100 km). Punjenje se raspoređuje po vašem udjelu niže tarife.</p>
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- 4. OPCIJE -->
+      <section class="card korak">
+        <h2><span class="broj">4</span> Opcije i cijene</h2>
+        <div class="grid-3">
+          <label>Veličina sistema
+            <select name="rezim">
+              <option value="optimalna">Po mjeri moje potrošnje</option>
+              <option value="krov">Iskoristi sve izabrane površine</option>
+            </select>
+          </label>
+          <label>EPCG popust na aktivnu energiju
+            <select name="popust">
+              <option value="bez">Bez popusta</option>
+              <option value="redovan">Bez dugovanja (21,5%, mjeseci do 500 kWh)</option>
+              <option value="zlatni_tim">Zlatni tim (38%, mjeseci do 500 kWh)</option>
+            </select>
+          </label>
+          <label>Cijena sistema (€/kWp)
+            <input type="number" name="cijena_kwp" value="{{ cfg.CIJENA_SISTEMA_EUR_KWP }}" step="50">
+          </label>
+        </div>
+        <fieldset class="opcija">
+          <legend><label class="check"><input type="checkbox" name="baterija" value="1" id="baterija"> Dodaj bateriju</label></legend>
+          <div class="grid-3" id="baterija-polja" hidden>
+            <label>Kapacitet (kWh)<input type="number" name="baterija_kwh" value="10" min="1" max="100" step="0.5"></label>
+            <label>Cijena (€/kWh)<input type="number" name="cijena_baterije" value="{{ cfg.CIJENA_BATERIJE_EUR_KWH }}" step="10"></label>
+            <label>Garancija (godina)<input type="number" name="vijek_baterije" value="{{ cfg.VIJEK_BATERIJE_GODINA }}" min="1" max="30" step="1"></label>
+            <p class="hint">Za bateriju ne postoji državni podatak o cijeni i trajanju: upišite cijenu iz ponude i
+              garanciju proizvođača. Po isteku garancije u novčani tok se uračunava nova baterija.</p>
+          </div>
+        </fieldset>
+        <details class="napredno">
+          <summary>Cijene struje i emisije</summary>
+          <div class="grid-3">
+            <label>Emisioni faktor (kg CO₂/kWh)
+              <input type="number" name="co2_faktor" value="{{ co2.vrijednost }}" step="0.001">
+            </label>
+            <label>Rast cijene struje (% godišnje)
+              <input type="number" name="rast_cijene" placeholder="automatski: {{ '%.2f'|format(rast.vrijednost * 100) | replace('.', ',') }} (Eurostat)" step="0.1" min="-10" max="20">
+            </label>
+          </div>
+          <p class="hint">Račun se računa po EPCG tarifnim stavkama ({{ cfg.TARIFA_IZVOR }}): aktivna energija
+            {{ '%.6f'|format(cfg.TARIFA.aktivna.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.aktivna.NT) | replace('.', ',') }} €/kWh,
+            mrežni kapacitet {{ '%.6f'|format(cfg.TARIFA.mrezni_kapacitet.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.mrezni_kapacitet.NT) | replace('.', ',') }} €/kWh,
+            gubici {{ '%.6f'|format(cfg.TARIFA.gubici.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.gubici.NT) | replace('.', ',') }} €/kWh (viša / niža tarifa),
+            fiksni dio {{ '%.4f'|format(cfg.TARIFA.fiksni_mjesecno) | replace('.', ',') }} € mjesečno, OIE, PDV 21%.
+            Obračun po Zakonu o korišćenju energije iz obnovljivih izvora (čl. 66 i 68): tarife odvojeno, energetski depozit
+            iz mjeseca u mjesec, višak 1. aprila po cijeni aktivne energije bez mrežnih naknada. CO₂: {{ co2.izvor }}{% if co2.period %}, {{ co2.period }}{% endif %}.
+            Rast cijene je prosječan godišnji rast iz Eurostat istorije za Crnu Goru ({{ rast.period }}); upišite 0 ako
+            želite računicu sa današnjom cijenom kroz svih 25 godina.</p>
+        </details>
+        <input type="hidden" name="povrsi" id="povrsi-json">
+        <button type="submit" class="btn" id="dugme">Izračunaj</button>
+        <p class="greska" id="greska" role="alert" hidden></p>
+      </section>
+    </form>
+
+    <!-- REZULTATI -->
+    <section id="rezultati" aria-live="polite" hidden>
+      <div class="naslov-red">
+        <h2>Rezultati</h2>
+        <div class="akcije">
+          <button type="button" class="btn btn--mali btn--sekundarno" id="sacuvaj-scenario">+ Sačuvaj kao scenario</button>
+          <button type="button" class="btn btn--mali" id="pdf">Preuzmi PDF izvještaj</button>
+        </div>
+      </div>
+      <p class="print-samo" id="print-ulaz"></p>
+      <img id="print-krov" class="print-samo" alt="3D prikaz krova sa panelima">
+
+      <div class="kpi">
+        <div class="kpi__box"><span>Snaga sistema</span><strong id="k-snaga"></strong><small id="k-paneli"></small></div>
+        <div class="kpi__box"><span>Godišnja proizvodnja</span><strong id="k-proizvodnja"></strong><small id="k-pokrivenost"></small></div>
+        <div class="kpi__box accent"><span>Ušteda godišnje</span><strong id="k-usteda"></strong><small id="k-racun"></small></div>
+        <div class="kpi__box"><span>Povrat investicije</span><strong id="k-povrat"></strong><small id="k-investicija"></small></div>
+        <div class="kpi__box green"><span>Izbjegnuti CO₂</span><strong id="k-co2"></strong><small id="k-co2-vijek"></small></div>
+        <div class="kpi__box"><span>Neto dobit za 25 god.</span><strong id="k-dobit"></strong><small id="k-vijek"></small></div>
+      </div>
+
+      <div class="dva">
+        <div class="card">
+          <h3>Proizvodnja i potrošnja po mjesecima</h3>
+          <div class="chart"><canvas id="grafikon"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Povrat investicije kroz 25 godina</h3>
+          <div class="chart"><canvas id="grafikon-tok"></canvas></div>
+          <p class="hint" id="tok-opis"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Paneli po površinama krova</h3>
+        <div class="tabela-omotac">
+          <table id="tabela-raspored">
+            <thead><tr><th>Površina</th><th>Orijentacija</th><th>Nagib</th><th>Paneli</th><th>Snaga</th><th>Prinos (kWh/kWp)</th><th>Proizvodnja</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint" id="izvor-podataka"></p>
+      </div>
+
+      <div class="card">
+        <h3>Preporuke ekspertnog sistema</h3>
+        <ul class="preporuke" id="preporuke"></ul>
+        <details class="hint">
+          <summary>Kako je sistem došao do zaključka?</summary>
+          <p>Aktivirana pravila, redom (ulančavanje unaprijed):</p>
+          <ol id="lanac"></ol>
+        </details>
+      </div>
+
+      <div class="card" id="protekli-kartica">
+        <h3>Proteklih 30 dana po stvarnom vremenu</h3>
+        <p class="protekli-sazetak" id="protekli-sazetak">Učitavanje…</p>
+        <div class="chart"><canvas id="grafikon-protekli"></canvas></div>
+        <p class="hint">Procjena iz stvarnog zračenja na vašoj površini krova u proteklim danima (Open-Meteo), poređena sa
+          višegodišnjim prosjekom za isti mjesec (PVGIS). Pokazuje koliko je vrijeme uticalo na proizvodnju.</p>
+      </div>
+
+      <div class="card">
+        <h3>Prognoza proizvodnje za naredne dane</h3>
+        <div class="prognoza" id="prognoza"><p class="hint">Učitavanje prognoze…</p></div>
+        <ul class="savjeti" id="savjeti"></ul>
+      </div>
+    </section>
+
+    <section class="card" id="scenariji" hidden>
+      <div class="naslov-red">
+        <h3>Poređenje scenarija</h3>
+        <button type="button" class="link" id="obrisi-scenarije">obriši sve</button>
+      </div>
+      <div class="tabela-omotac"><table id="tabela-scenarija"></table></div>
+      <p class="hint">Promijenite krov, potrošnju ili opcije, izračunajte ponovo i sačuvajte novi scenario (do 4).</p>
+    </section>
+  </main>
+
+  <section class="wrap ekran-samo">
+    <div class="card" id="podaci-kartica">
+      <div class="naslov-red">
+        <h3>Aktuelni podaci <span class="live" title="Automatsko ažuriranje je uključeno">● automatski se ažurira</span></h3>
+        <button type="button" class="btn btn--mali" id="azuriraj">Ažuriraj sada</button>
+      </div>
+      <div class="tabela-omotac">
+        <table id="tabela-podaci">
+          <thead><tr><th>Podatak</th><th>Vrijednost</th><th>Važi za</th><th>Izvor</th><th>Posljednja provjera</th><th>Koliko često se mijenja</th></tr></thead>
+          <tbody><tr><td colspan="6" class="hint">Učitavanje…</td></tr></tbody>
+        </table>
+      </div>
+      <details class="hint dnevnik">
+        <summary>Dnevnik ažuriranja i istorija promjena</summary>
+        <ul id="dnevnik"></ul>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3>Statistika izračuna po opštinama</h3>
+      <div class="tabela-omotac">
+        <table id="statistika">
+          <thead><tr><th>Opština</th><th>Izračuna</th><th>Prosj. snaga (kWp)</th><th>Prinos (kWh/kWp)</th><th>Prosj. povrat (god.)*</th><th>Ne isplate se za 25 god.</th><th>Ukupno CO₂ (t/god.)</th></tr></thead>
+          <tbody><tr><td colspan="7" class="hint">Još nema izračuna.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="hint">* Prosjek samo izračuna u kojima se investicija vrati u roku od 25 godina; ostali su u susjednoj koloni.</p>
+    </div>
+  </section>
+
+  <section class="wrap kako ekran-samo">
+    <h2>Kako aplikacija radi</h2>
+    <ol class="tok">
+      <li><strong>Izvori podataka</strong><span>PVGIS (satelitsko zračenje), Open-Meteo (prognoza), EPCG tarifne stavke, Zakon o OIE, Eurostat (rast cijene), OWID/Ember (CO₂), scraping tarifa, mapa i unos korisnika</span></li>
+      <li><strong>Platforma</strong><span>Flask backend, SQLite baza znanja i automatsko ažuriranje podataka svaka 24 h</span></li>
+      <li><strong>Analitika</strong><span>3D geometrija krova, NOAA položaj Sunca, računica po površinama i ekspertni sistem sa pravilima AKO–ONDA</span></li>
+      <li><strong>Pametno upravljanje</strong><span>Preporuke za dimenzionisanje, bateriju, električni automobil i raspored potrošnje</span></li>
+    </ol>
+  </section>
+
+  <div class="wrap napomena">
+    <p class="hint"><strong>Ograničenja modela:</strong> ne uzimaju se u obzir sjenke susjednih objekata i drveća; prinos
+      je višegodišnji prosjek, pa se pojedinačne godine razlikuju; ušteda koristi prosječnu cijenu struje (Eurostat), koja
+      uključuje i stalne dijelove računa. Rezultati su procjena; za ponudu se obratite ovlašćenom izvođaču ili EPCG.</p>
+  </div>
+
+  <footer class="wrap footer"><button type="button" class="link" id="podrska-link">Podrška / prijava problema</button> ·
+    Projekat iz predmeta Savremene tehnologije · Univerzitet Donja Gorica ·
+    Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> saradnici</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- podrska.js se učitava posebno: obavještenja o greškama rade i kad se ostatak aplikacije ne učita -->
+  <script type="module">
+    import { otvoriPrijavu } from "{{ url_for('static', filename='js/podrska.js') }}";
+    document.getElementById("podrska-link").addEventListener("click", () => otvoriPrijavu("pitanje"));
+  </script>
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
