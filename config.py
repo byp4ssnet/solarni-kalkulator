@@ -10,6 +10,10 @@ import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# Verzija aplikacije. Izdanje na GitHub-u se pravi oznakom "v" + VERZIJA (npr. v1.0.0);
+# automatsko izdanje (.github/workflows/izdanje.yml) odbija oznaku koja se ne slaže sa ovim brojem.
+VERZIJA = "1.0.0"
+
 
 def _ucitaj_env(putanja):
     """Tajne (Discord webhook, Loki token) stoje u fajlu .env, koji NIJE na GitHub-u (.gitignore).

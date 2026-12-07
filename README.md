@@ -11,6 +11,15 @@ Projekat je nastao u okviru predmeta *Savremene tehnologije* (FIST, Univerzitet 
 
 ---
 
+## Preuzimanje i pokretanje
+
+1. Instalirajte **Python 3.12 ili noviji** sa [python.org/downloads](https://www.python.org/downloads/)
+   (na Windowsu uključite opciju **„Add python.exe to PATH“**).
+2. Sa stranice [**Releases**](https://github.com/byp4ssnet/solarni-kalkulator/releases/latest) preuzmite
+   najnoviji `solarni-kalkulator-vX.Y.Z.zip` i raspakujte ga.
+3. Pokrenite **`pokreni.bat`** (Windows, dvostruki klik) ili `sh pokreni.sh` (Linux, macOS).
+4. Aplikacija se otvori u pregledaču na **http://127.0.0.1:5000**. Prvo pokretanje traje 1–2 minuta.
+
 ## Kako se koristi
 
 1. **Lokacija** – na mapi kliknite na svoju kuću (ili izaberite opštinu). Sunčevo zračenje se računa baš za tu tačku.
@@ -113,7 +122,8 @@ rezultat najbolje je učitati 12 mjesečnih očitavanja.
 
 ### Pokretanje na računaru
 
-Potreban je Python 3.12 ili noviji.
+Potreban je Python 3.12 ili noviji. Najlakše: `pokreni.bat` / `pokreni.sh` (prave virtualno okruženje u `.venv`
+i instaliraju pakete). Ručno:
 
 ```bash
 pip install -r requirements.txt
@@ -121,6 +131,14 @@ python app.py
 ```
 
 Aplikacija je zatim na **http://127.0.0.1:5000**. Ručno osvježavanje podataka: `python -m servisi.azuriranje`.
+Razvojni režim Flask-a (`FLASK_DEBUG=1`) koristiti samo pri programiranju.
+
+### Novo izdanje (Release)
+
+1. U `config.py` povećajte `VERZIJA` (npr. `1.0.1`) i pošaljite izmjenu.
+2. `git tag v1.0.1` pa `git push origin v1.0.1`.
+3. GitHub (`.github/workflows/izdanje.yml`) pokrene testove, napravi ZIP i objavi izdanje sa uputstvom.
+   Oznaka koja se ne slaže sa `VERZIJA` se odbija.
 
 ### Testovi
 

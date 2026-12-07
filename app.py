@@ -414,5 +414,8 @@ def neocekivana_greska(e):
 
 
 if __name__ == "__main__":
-    # use_reloader=False: da se pozadinsko ažuriranje ne pokrene dva puta
-    app.run(debug=True, use_reloader=False)
+    # Razvojni režim (FLASK_DEBUG=1) samo pri programiranju: njegov debugger dozvoljava izvršavanje koda
+    # iz pregledača, pa je u običnom pokretanju isključen.
+    # use_reloader=False: da se pozadinsko ažuriranje ne pokrene dva puta.
+    print(f"Solarni kalkulator {config.VERZIJA} - otvorite http://127.0.0.1:5000 (zaustavljanje: Ctrl+C)", flush=True)
+    app.run(host="127.0.0.1", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1", use_reloader=False)

@@ -1,0 +1,47 @@
+# Automatsko izdanje (Release): kad se pošalje oznaka verzije, npr.
+#   git tag v1.0.0 && git push origin v1.0.0
+# GitHub pokrene sve testove, napravi ZIP spreman za preuzimanje i objavi izdanje sa uputstvom.
+name: Izdanje
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  izdanje:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Oznaka mora odgovarati verziji u config.py
+        run: |
+          VERZIJA=$(python -c "import config; print(config.VERZIJA)")
+          if [ "v$VERZIJA" != "${GITHUB_REF_NAME}" ]; then
+            echo "Oznaka ${GITHUB_REF_NAME} ne odgovara verziji v$VERZIJA u config.py"; exit 1
+          fi
+
+      - name: Testovi
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q -p no:cacheprovider tests
+
+      - name: ZIP za preuzimanje
+        run: git archive --format=zip --prefix="solarni-kalkulator-${GITHUB_REF_NAME}/" -o "solarni-kalkulator-${GITHUB_REF_NAME}.zip" HEAD
+
+      - name: Objava izdanja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed "s/{VERZIJA}/${GITHUB_REF_NAME}/g" .github/uputstvo-izdanja.md > uputstvo.md
+          gh release create "${GITHUB_REF_NAME}" "solarni-kalkulator-${GITHUB_REF_NAME}.zip" \
+            --title "Solarni kalkulator ${GITHUB_REF_NAME}" --notes-file uputstvo.md --verify-tag
