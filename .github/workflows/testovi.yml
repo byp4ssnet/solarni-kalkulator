@@ -1,0 +1,47 @@
+# Automatski testovi na svaki push i pull request.
+# Testovi rade bez interneta (PVGIS, Open-Meteo, Eurostat, Discord, Loki i GitHub se simuliraju),
+# pa ne trebaju nikakve tajne.
+name: Testovi
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE", ".env.example"]
+  pull_request:
+    paths-ignore: ["**.md", "LICENSE", ".env.example"]
+  workflow_dispatch:
+
+# novi push prekida prethodno pokretanje iste grane (štedi vrijeme i minute)
+concurrency:
+  group: testovi-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testovi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalacija paketa
+        run: pip install -r requirements.txt pytest
+
+      - name: Python testovi
+        run: python -m pytest -q -p no:cacheprovider tests
+
+      - name: Provjera JavaScript sintakse
+        if: matrix.python == '3.13'
+        run: for f in static/js/*.js; do node --check "$f"; done
