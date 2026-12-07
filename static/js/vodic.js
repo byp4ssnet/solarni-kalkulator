@@ -105,7 +105,7 @@ export class Vodic {
   // snimak za korak i, samo ako je napravljen baš za ovaj tekst
   snimak(i, tekst) {
     const s = this.snimci && this.snimci[i];
-    return s && s.tekst === tekst ? new URL(s.fajl, AUDIO_FASCIKLA).href : null;
+    return s && s.tekst === tekst ? new URL(s.fajl + (s.v ? `?v=${s.v}` : ""), AUDIO_FASCIKLA).href : null;
   }
 
   napravi() {

@@ -22,7 +22,7 @@ import math
 import os
 import re
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, url_for
 
 import config
 from podaci.gradovi import GRADOVI
@@ -33,6 +33,24 @@ baza.inicijalizuj()
 podrska.inicijalizuj()
 github_issues.inicijalizuj()
 azuriranje.pokreni_u_pozadini()  # automatsko ažuriranje podataka
+
+
+# Verzija u adresi statičkih fajlova (?v=vrijeme izmjene): Cloudflare i pregledači keširaju .js/.css
+# satima, pa bi posjetioci poslije ažuriranja i dalje dobijali staru verziju. Promjena fajla = nova adresa.
+def _staticki_url(putanja):
+    try:
+        v = int(os.path.getmtime(os.path.join(app.static_folder, putanja)))
+    except OSError:
+        return url_for("static", filename=putanja)
+    return url_for("static", filename=putanja, v=v)
+
+
+@app.context_processor
+def _staticki_fajlovi():
+    js = os.path.join(app.static_folder, "js")
+    moduli = {url_for("static", filename=f"js/{ime}"): _staticki_url(f"js/{ime}")
+              for ime in sorted(os.listdir(js)) if ime.endswith(".js")}
+    return {"staticki_url": _staticki_url, "js_moduli": moduli}
 
 # Raspodjela godišnje potrošnje po mjesecima (Jan..Dec) za tipične profile domaćinstava
 PROFILI_POTROSNJE = {

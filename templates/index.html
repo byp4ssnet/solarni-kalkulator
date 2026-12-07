@@ -9,11 +9,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ staticki_url('css/style.css') }}">
+  {# lokalni moduli -> ista adresa sa ?v=verzija, da keš nikad ne vrati staru verziju (app.py, _staticki_fajlovi) #}
   <script type="importmap">
     { "imports": {
         "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"{% for adresa, verzija in js_moduli.items() %},
+        {{ adresa|tojson }}: {{ verzija|tojson }}{% endfor %}
     } }
   </script>
 </head>
@@ -383,6 +385,6 @@
     import { otvoriPrijavu } from "{{ url_for('static', filename='js/podrska.js') }}";
     document.getElementById("podrska-link").addEventListener("click", () => otvoriPrijavu("pitanje"));
   </script>
-  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script type="module" src="{{ staticki_url('js/app.js') }}"></script>
 </body>
 </html>

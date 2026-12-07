@@ -21,6 +21,7 @@ naprave jednom i čuvaju u repozitorijumu.
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -99,7 +100,9 @@ def main():
                         sys.exit(f"{fajl}: nije uspjelo ({e})")
             napravljeno += 1
             print(f"  {fajl}  napravljen ({os.path.getsize(putanja) // 1024} KB)")
-        koraci.append({"fajl": fajl, "tekst": tekst})
+        # v = otisak teksta i glasa: ide u adresu snimka (?v=), da keš ne vrati stari snimak poslije izmjene
+        v = hashlib.sha1(f"{a.glas}|{tekst}".encode("utf-8")).hexdigest()[:10]
+        koraci.append({"fajl": fajl, "v": v, "tekst": tekst})
 
     # fajlovi viška (vodič je skraćen) se brišu
     for ime in os.listdir(IZLAZ):
