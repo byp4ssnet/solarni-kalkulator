@@ -11,10 +11,10 @@ Pokretanje (iz foldera projekta):
     .venv\\Scripts\\python.exe -m pip install edge-tts
     .venv\\Scripts\\python.exe deploy\\generisi_glas_vodica.py            # samo izmijenjeni koraci
     .venv\\Scripts\\python.exe deploy\\generisi_glas_vodica.py --sve      # sve ponovo
-    .venv\\Scripts\\python.exe deploy\\generisi_glas_vodica.py --glas hr-HR-GabrijelaNeural
+    .venv\\Scripts\\python.exe deploy\\generisi_glas_vodica.py --glas bs-BA-VesnaNeural
 
-Glas: bs-BA-VesnaNeural (bosanski, ijekavica - najbliže crnogorskom izgovoru).
-Drugi ženski glasovi: hr-HR-GabrijelaNeural, sr-Latn-RS-SophieNeural.
+Glas: hr-HR-GabrijelaNeural (hrvatski, ijekavica; izabran poslije preslušavanja kao najprirodniji,
+sa boljim izgovorom č, ć, š, ž). Drugi ženski glasovi: bs-BA-VesnaNeural, sr-RS-SophieNeural.
 edge-tts koristi Microsoft-ov servis za čitanje naglas; za aplikaciju se ne poziva - fajlovi se
 naprave jednom i čuvaju u repozitorijumu.
 """
@@ -32,8 +32,8 @@ VODIC_JS = os.path.join(KOREN, "static", "js", "vodic.js")
 IZLAZ = os.path.join(KOREN, "static", "audio", "vodic")
 MANIFEST = os.path.join(IZLAZ, "manifest.json")
 
-GLAS = "bs-BA-VesnaNeural"
-BRZINA = "-6%"   # malo sporije od podrazumijevanog: smirenije i razgovjetnije
+GLAS = "hr-HR-GabrijelaNeural"
+BRZINA = "-4%"   # malo sporije od podrazumijevanog: smirenije i razgovjetnije
 VISINA = "+0Hz"
 
 # Samo za izgovor (tekst na ekranu ostaje isti): skraćenice koje glas inače čita čudno.

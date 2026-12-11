@@ -1,94 +1,94 @@
 {
- "glas": "bs-BA-VesnaNeural",
+ "glas": "hr-HR-GabrijelaNeural",
  "koraci": [
   {
    "fajl": "01.mp3",
-   "v": "2d84002a9c",
+   "v": "0a28574af7",
    "tekst": "Dobrodošli! Ovaj kalkulator vam pomaže da saznate da li se isplati staviti solarne panele na krov vaše kuće. Ne morate ništa znati o struji ni o panelima. Za par minuta ću vas provesti kroz sve, korak po korak. Vodič možete zaustaviti u svakom trenutku, ili ga zatvoriti na iksić."
   },
   {
    "fajl": "02.mp3",
-   "v": "c33006919c",
+   "v": "36221f2d5b",
    "tekst": "Prvo nam recite gdje je vaša kuća. Kliknite na mapi tačno na svoju kuću, ili samo izaberite svoju opštinu sa liste. Ovo je važno, jer na primjer u Baru ima više sunca nego na Žabljaku, pa isti paneli ne daju svuda istu količinu struje."
   },
   {
    "fajl": "03.mp3",
-   "v": "dff8742ca9",
+   "v": "94101439c9",
    "tekst": "Ovdje vidite kuću sa panelima na krovu. Sliku možete okretati mišem, ili prstom na telefonu, da je pogledate sa svih strana. Točkićem na mišu je približavate i udaljavate."
   },
   {
    "fajl": "04.mp3",
-   "v": "eab94ffd64",
+   "v": "5eb6726980",
    "tekst": "Sada izaberite kakav vam je krov, na primjer na dvije vode, na četiri vode ili ravan. Zatim upišite dužinu i širinu kuće u metrima. Ako ne znate tačno, slobodno upišite otprilike. Klizačima podešavate koliko je krov strm i na koju stranu svijeta gleda. Kalkulator sam rasporedi panele po krovu."
   },
   {
    "fajl": "05.mp3",
-   "v": "12546dbe74",
+   "v": "5a9e773ba1",
    "tekst": "U ovoj tabeli je svaka strana krova i koliko panela na nju staje. Strana koja gleda na sjever dobija malo sunca, pa je kalkulator sam preskače. Najbolje su strane koje gledaju na jug."
   },
   {
    "fajl": "06.mp3",
-   "v": "fa44371c7b",
+   "v": "6661960c2b",
    "tekst": "Ispod slike možete vidjeti kako sunce prelazi preko vašeg krova. Izaberite mjesec i sat, i vidjećete gdje je sunce u tom trenutku i gdje padaju sjenke. Tako lako vidite da li nešto zaklanja panele."
   },
   {
    "fajl": "07.mp3",
-   "v": "6c84c929f9",
+   "v": "11a9faa692",
    "tekst": "Sada nam treba vaš račun za struju. Na njemu piše koliko kilovat-sati potrošite mjesečno. Upišite taj broj. Ako imate dvotarifno brojilo, sa računa prepišite i koliki dio struje trošite noću, u jeftinijoj tarifi. Ako to ne znate, ostavite prazno, pa se uzima prosjek za Crnu Goru. Ako kod kuće punite električni automobil, označite i to."
   },
   {
    "fajl": "08.mp3",
-   "v": "c144633c59",
+   "v": "db458b0bb8",
    "tekst": "Ovdje birate koliko veliki sistem želite i da li vam treba baterija. Baterija čuva struju koju paneli proizvedu danju, pa je možete koristiti uveče. Ako niste sigurni, ostavite kako jeste, jer su već upisane uobičajene vrijednosti. Cijene struje su iste kao na vašem računu od Elektroprivrede."
   },
   {
    "fajl": "09.mp3",
-   "v": "fcc0c8f4bb",
+   "v": "6d5604dbc6",
    "tekst": "Kada ste sve upisali, kliknite na dugme Izračunaj. Proračun traje nekoliko sekundi."
   },
   {
    "fajl": "10.mp3",
-   "v": "f093e9eb99",
+   "v": "735f9273bc",
    "tekst": "Evo rezultata. Ovdje vidite koliko struje bi paneli proizveli za godinu dana, koliko biste novca uštedjeli godišnje, i za koliko godina vam se vrati novac uložen u panele. Poslije toga, sve što uštedite je čista zarada. Vidite i koliko manje zagađujete vazduh."
   },
   {
    "fajl": "11.mp3",
-   "v": "4fe0178bca",
+   "v": "1931f48e0e",
    "tekst": "Lijevi grafikon pokazuje koliko struje paneli proizvode, a koliko vi trošite, za svaki mjesec. Ljeti proizvode više, a zimi manje. Desni grafikon pokazuje vaš novac kroz dvadeset pet godina. Na početku je ispod nule, jer ste platili panele. Godina u kojoj linija pređe nulu je godina kada vam se novac vratio."
   },
   {
    "fajl": "12.mp3",
-   "v": "4493400c69",
+   "v": "460ea19acc",
    "tekst": "Ovdje piše koliko panela ide na svaku stranu krova i koliko struje daje svaka strana. Podaci o suncu dolaze iz evropske baze, koja se zasniva na mjerenjima sa satelita."
   },
   {
    "fajl": "13.mp3",
-   "v": "a54de4ce97",
+   "v": "f31b85ff6c",
    "tekst": "Ovdje kalkulator daje savjete baš za vaš slučaj, na primjer da li vam se isplati baterija, ili da li je sistem prevelik za vašu potrošnju."
   },
   {
    "fajl": "14.mp3",
-   "v": "0a3c0e8ce8",
+   "v": "66a8a777bb",
    "tekst": "Ovaj grafikon pokazuje koliko bi vaši paneli proizveli u proteklih mjesec dana, po pravom vremenu koje je bilo. Tako vidite kako oblačni dani utiču na proizvodnju."
   },
   {
    "fajl": "15.mp3",
-   "v": "d361b507d9",
+   "v": "d039872a33",
    "tekst": "A ovdje je prognoza za naredne dane. Kalkulator vam savjetuje kada je najbolje uključiti veš mašinu, bojler ili druge velike potrošače, da biste koristili svoju struju sa krova."
   },
   {
    "fajl": "16.mp3",
-   "v": "0bff760621",
+   "v": "4743aa7dc6",
    "tekst": "Rezultat možete sačuvati, pa promijeniti nešto, na primjer dodati bateriju, i uporediti obje varijante. Cijeli izvještaj možete preuzeti kao PDF dokument, odštampati ga ili poslati majstoru."
   },
   {
    "fajl": "17.mp3",
-   "v": "73560ff04a",
+   "v": "45db60086e",
    "tekst": "Na kraju, ovdje piše odakle su sve cijene i podaci, i kada su posljednji put provjereni. Kalkulator ih sam osvježava svakog dana, pa ne morate brinuti da su zastarjeli."
   },
   {
    "fajl": "18.mp3",
-   "v": "105d898684",
+   "v": "12648f15d7",
    "tekst": "To je sve! Ako vam nešto nije jasno, dolje na stranici je dugme za podršku, pa nam slobodno pišite. Hvala što ste pogledali, i neka sunce radi za vas."
   }
  ]

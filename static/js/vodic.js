@@ -73,7 +73,11 @@ const ZELJENI_JEZICI = ["bs", "hr", "sr", "sh", "cnr"];
 
 export function dostupniGlasovi() {
   if (!("speechSynthesis" in window)) return [];
-  return speechSynthesis.getVoices().filter((v) => ZELJENI_JEZICI.some((j) => v.lang.toLowerCase().startsWith(j)));
+  // iPhone isti glas (npr. Lana) daje više puta (obična i poboljšana verzija): u listi samo jednom
+  const vidjeni = new Set();
+  return speechSynthesis.getVoices()
+    .filter((v) => ZELJENI_JEZICI.some((j) => v.lang.toLowerCase().replace("_", "-").startsWith(j)))
+    .filter((v) => (vidjeni.has(v.name) ? false : vidjeni.add(v.name)));
 }
 
 function najboljiGlas() {
@@ -163,7 +167,7 @@ export class Vodic {
         <button type="button" data-a="pauza" aria-label="Pauza">❚❚</button>
         <button type="button" data-a="dalje" aria-label="Sljedeći korak">▶</button>
         <button type="button" data-a="zvuk" aria-label="Uključi ili isključi glas">🔊</button>
-        <select class="vodic-glas" aria-label="Izbor glasa"></select>
+        <span class="vodic-glas vodic-glas--ime">Glas: Luna</span>
         <button type="button" data-a="zatvori" aria-label="Zatvori vodič">✕</button>
       </div>`;
     this.panel.addEventListener("click", (e) => {
@@ -175,11 +179,6 @@ export class Vodic {
       if (a === "pauza") this.prekidac();
       if (a === "zvuk") { this.zvuk = !this.zvuk; e.target.textContent = this.zvuk ? "🔊" : "🔇"; if (!this.zvuk) this.utisaj(); }
       if (a === "zatvori") this.zatvori();
-    });
-    this.izborGlasa = this.panel.querySelector(".vodic-glas");
-    this.izborGlasa.addEventListener("change", () => {
-      this.izbor = this.izborGlasa.value;
-      if (this.izbor !== PRIRODNI) this.glas = dostupniGlasovi().find((v) => v.name === this.izbor) || null;
     });
     document.body.append(this.svjetlo, this.panel);
     if ("speechSynthesis" in window) {
@@ -196,19 +195,10 @@ export class Vodic {
     });
   }
 
+  // Vodič ima jedan glas, "Luna" (snimci). Glas pregledača se ne bira: koristi se samo kao
+  // rezerva kad snimak ne može da se pusti.
   popuniGlasove() {
-    const glasovi = dostupniGlasovi();
     this.glas = this.glas || najboljiGlas();
-    const opcije = [];
-    if (this.snimci || !this.manifestGotov) opcije.push(`<option value="${PRIRODNI}">Prirodni glas (preporučeno)</option>`);
-    glasovi.forEach((v) => {
-      const ime = v.name.replace(/^Microsoft /, "").replace(/[<>&"]/g, "");
-      opcije.push(`<option value="${v.name.replace(/"/g, "&quot;")}">${ime}</option>`);
-    });
-    this.izborGlasa.innerHTML = opcije.join("") || '<option value="">(nema glasa za naš jezik)</option>';
-    if (this.izbor === PRIRODNI && this.manifestGotov && !this.snimci && this.glas) this.izbor = this.glas.name;
-    if (this.izbor !== PRIRODNI && this.snimci && !glasovi.some((v) => v.name === this.izbor)) this.izbor = PRIRODNI;
-    this.izborGlasa.value = this.izbor;
   }
 
   prikaziPanel() {
@@ -343,8 +333,23 @@ export class Vodic {
       const uspjeh = await this.pustiSnimak(src, korak);
       if (uspjeh || korak !== this.korakId || !this.aktivan) return;
       // snimak se nije mogao pustiti (npr. pregledač blokira zvuk): rezerva je glas pregledača
+      this.napomena("Snimljeni glas nije mogao da se pusti na ovom uređaju, pa čita glas telefona.");
+    } else if (this.zvuk && this.izbor === PRIRODNI) {
+      this.napomena("Snimak za ovaj korak nije dostupan, pa čita glas telefona.");
     }
     return this.govoriPregledac(tekst, korak);
+  }
+
+  // kratka vidljiva napomena u panelu vodiča (npr. zašto se čuje glas telefona umjesto snimka)
+  napomena(tekst) {
+    let p = this.panel.querySelector(".vodic-napomena");
+    if (!p) {
+      p = document.createElement("p");
+      p.className = "vodic-napomena hint";
+      p.style.margin = "0 0 8px";
+      this.panel.querySelector(".vodic-traka").before(p);
+    }
+    p.textContent = tekst;
   }
 
   // true = snimak odsviran (ili prekinut prelaskom na drugi korak), false = nije se mogao pustiti

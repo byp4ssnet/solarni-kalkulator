@@ -380,6 +380,7 @@ img, canvas, svg, video { max-width: 100%; }
 }
 .vodic-dugmad button:hover { background: #f7f2e6; }
 .vodic-glas { flex: 1 1 160px; min-height: 40px !important; margin: 0 !important; font-size: .85rem !important; }
+.vodic-glas--ime { display: inline-flex; align-items: center; justify-content: center; opacity: .8; white-space: nowrap; }
 body.vodic-aktivan .hero-nav { visibility: hidden; }
 @media (max-width: 600px) {
   .vodic-panel { bottom: 10px; padding: 12px 14px; }
