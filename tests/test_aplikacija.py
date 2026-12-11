@@ -558,7 +558,8 @@ def test_cijene_mreze_se_mijenjaju_po_datumu(klijent, monkeypatch):
     assert t27["mrezni_kapacitet"] == {"VT": 0.034534, "NT": 0.017267} and t27["fiksni_mjesecno"] == 1.1633
     assert t27["aktivna"] == config.TARIFA["aktivna"] and "REGAGEN" in izvor and "2027" in izvor
     assert tarife.vazeca(date(2028, 6, 1))[0]["gubici"]["VT"] == 0.015856
-    assert tarife.vazeca(date(2031, 1, 1))[0]["gubici"]["VT"] == 0.015524  # dok nema nove odluke, važi posljednja
+    t31, izvor31 = tarife.vazeca(date(2031, 1, 1))  # dok nema nove odluke, važi posljednja, uz napomenu
+    assert t31["gubici"]["VT"] == 0.015524 and "2031. još nijesu unesene" in izvor31
     # forma i izračun od 1. januara koriste nove cijene; korisnikov unos i dalje ima prednost
     prije = klijent.post("/api/izracunaj", data=forma()).json["rezultat"]["racun_prije_eur"]
     monkeypatch.setattr(tarife, "danas", lambda: date(2027, 1, 1))
@@ -567,6 +568,20 @@ def test_cijene_mreze_se_mijenjaju_po_datumu(klijent, monkeypatch):
     assert odg["rezultat"]["racun_prije_eur"] < prije and "2027" in odg["ulaz"]["izvor_cijene"]
     odg = klijent.post("/api/izracunaj", data=forma(t_mreza_vt="0.04")).json
     assert odg["rezultat"]["pretpostavke"]["tarifa"]["mrezni_kapacitet"]["VT"] == 0.04
+
+
+def test_pvgis_nedostupan_koristi_stari_kes(klijent, monkeypatch):
+    prije = klijent.post("/api/izracunaj", data=forma()).json["rezultat"]["proizvodnja_godisnja_kwh"]
+    with aplikacija.baza.konekcija() as con:
+        con.execute("UPDATE pvgis_kes SET datum = '2020-01-01T00:00:00'")  # keš stariji od 90 dana
+
+    def nema_mreze(*a, **kw):
+        raise pvgis.requests.RequestException("nema mreže")
+    monkeypatch.setattr(pvgis.requests, "get", nema_mreze)
+    odg = klijent.post("/api/izracunaj", data=forma())
+    assert odg.status_code == 200 and odg.json["rezultat"]["proizvodnja_godisnja_kwh"] == prije
+    assert klijent.post("/api/izracunaj", data=forma(lat="42.77", lon="18.95")).status_code == 503  # nova lokacija
+    assert odg.headers["X-Content-Type-Options"] == "nosniff"
 
 
 def test_jednotarifno_mjerenje(klijent):

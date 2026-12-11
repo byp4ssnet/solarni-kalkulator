@@ -60,6 +60,10 @@ def specificni_prinos(lat, lon, nagib, orijentacija):
             posljednja_greska = e
 
     if podaci is None:
+        stari = baza.procitaj_kes(kljuc)  # i stariji od 90 dana: višegodišnji prosjek se jedva mijenja
+        if stari:
+            stari["izvor"] = "PVGIS (sačuvano u bazi)"
+            return stari
         raise PvgisGreska(f"PVGIS trenutno nije dostupan: {posljednja_greska}")
 
     rezultat = obradi_odgovor(podaci)
@@ -141,6 +145,9 @@ def udio_nt_proizvodnje(lat, lon, nagib, orijentacija, brojilo):
         odgovor.raise_for_status()
         udio = obradi_satne(odgovor.json(), brojilo)
     except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+        stari = baza.procitaj_kes(kljuc)
+        if stari:
+            return stari["udio_nt"]
         raise PvgisGreska(f"PVGIS satni podaci trenutno nisu dostupni: {e}")
     baza.upisi_kes(kljuc, {"udio_nt": udio})
     return udio

@@ -29,6 +29,7 @@ from podaci.gradovi import GRADOVI
 from servisi import azuriranje, baza, dogadjaji, github_issues, granica, kalkulator, podrska, pravila, prognoza, pvgis, tarife
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # CSV sa brojila i prijave su mali; veći zahtjev se odbija
 baza.inicijalizuj()
 podrska.inicijalizuj()
 github_issues.inicijalizuj()
@@ -43,6 +44,14 @@ def _staticki_url(putanja):
     except OSError:
         return url_for("static", filename=putanja)
     return url_for("static", filename=putanja, v=v)
+
+
+@app.after_request
+def _bezbjednosna_zaglavlja(odg):
+    odg.headers.setdefault("X-Content-Type-Options", "nosniff")
+    odg.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    odg.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return odg
 
 
 @app.context_processor

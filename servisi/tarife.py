@@ -39,5 +39,6 @@ def vazeca(dan=None):
     if odluka is None:
         return config.TARIFA, config.TARIFA_IZVOR
     godina, cijene = odluka
+    napomena = "" if dan.year == godina else f" (cijene za {dan.year}. još nijesu unesene, provjerite svoj račun)"
     return {**config.TARIFA, **cijene}, (
-        f"mreža: REGAGEN, cijene za {godina}. godinu; ostalo: {config.TARIFA_IZVOR}")
+        f"mreža: REGAGEN, cijene za {godina}. godinu{napomena}; ostalo: {config.TARIFA_IZVOR}")

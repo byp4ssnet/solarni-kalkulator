@@ -324,11 +324,14 @@ def pregled():
 # ------------------------------------------------------------------ pozadinsko ažuriranje
 def _petlja():
     while True:
+        uspjeh = False
         try:
-            azuriraj_sve()
+            rezultat = azuriraj_sve()
+            uspjeh = all(rezultat[k]["uspjeh"] for k in ("cijena_struje", "co2_faktor"))
         except Exception as e:
             print(f"[azuriranje] neočekivana greška: {e}")
-        time.sleep(config.INTERVAL_AZURIRANJA_SATI * 3600)
+        # Ako izvor nije odgovorio (npr. server se upalio prije interneta), novi pokušaj je za sat, a ne za dan.
+        time.sleep((config.INTERVAL_AZURIRANJA_SATI if uspjeh else 1) * 3600)
 
 
 def pokreni_u_pozadini():
