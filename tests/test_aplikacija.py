@@ -7,6 +7,7 @@ import io
 import os
 import sys
 import tempfile
+from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.sqlite3")
@@ -22,7 +23,7 @@ import json  # noqa: E402
 import pytest  # noqa: E402
 
 import app as aplikacija  # noqa: E402
-from servisi import azuriranje, dogadjaji, github_issues, kalkulator, obracun, podrska, pravila, prognoza, pvgis, scraper_cijena  # noqa: E402
+from servisi import azuriranje, dogadjaji, github_issues, kalkulator, obracun, podrska, pravila, prognoza, pvgis, scraper_cijena, tarife  # noqa: E402
 import config  # noqa: E402
 
 # Približne vrijednosti za Podgoricu, 1 kWp, jug, 30° (kWh po mjesecu)
@@ -118,6 +119,8 @@ def klijent(monkeypatch):
     monkeypatch.setattr(prognoza.requests, "get", lazni_get)
     monkeypatch.setattr(scraper_cijena.requests, "get", lazni_get)
     monkeypatch.setattr(azuriranje.requests, "get", lazni_get)
+    # cijene mreže zavise od datuma, pa testovi uvijek računaju kao da je decembar 2026.
+    monkeypatch.setattr(tarife, "danas", lambda: date(2026, 12, 11))
     aplikacija.app.config["TESTING"] = True
     return aplikacija.app.test_client()
 
@@ -547,6 +550,23 @@ def test_tarifa_sa_racuna_korisnika(klijent):
     assert "računa korisnika" in drugo["ulaz"]["izvor_cijene"]
     assert drugo["rezultat"]["racun_prije_eur"] > pocetno["rezultat"]["racun_prije_eur"]
     assert klijent.post("/api/izracunaj", data=forma(t_gubici_vt="5")).status_code == 400  # van opsega
+
+
+def test_cijene_mreze_se_mijenjaju_po_datumu(klijent, monkeypatch):
+    assert tarife.vazeca(date(2026, 12, 31)) == (config.TARIFA, config.TARIFA_IZVOR)
+    t27, izvor = tarife.vazeca(date(2027, 1, 1))
+    assert t27["mrezni_kapacitet"] == {"VT": 0.034534, "NT": 0.017267} and t27["fiksni_mjesecno"] == 1.1633
+    assert t27["aktivna"] == config.TARIFA["aktivna"] and "REGAGEN" in izvor and "2027" in izvor
+    assert tarife.vazeca(date(2028, 6, 1))[0]["gubici"]["VT"] == 0.015856
+    assert tarife.vazeca(date(2031, 1, 1))[0]["gubici"]["VT"] == 0.015524  # dok nema nove odluke, važi posljednja
+    # forma i izračun od 1. januara koriste nove cijene; korisnikov unos i dalje ima prednost
+    prije = klijent.post("/api/izracunaj", data=forma()).json["rezultat"]["racun_prije_eur"]
+    monkeypatch.setattr(tarife, "danas", lambda: date(2027, 1, 1))
+    assert b'value="0.034534"' in klijent.get("/").data
+    odg = klijent.post("/api/izracunaj", data=forma()).json
+    assert odg["rezultat"]["racun_prije_eur"] < prije and "2027" in odg["ulaz"]["izvor_cijene"]
+    odg = klijent.post("/api/izracunaj", data=forma(t_mreza_vt="0.04")).json
+    assert odg["rezultat"]["pretpostavke"]["tarifa"]["mrezni_kapacitet"]["VT"] == 0.04
 
 
 def test_jednotarifno_mjerenje(klijent):

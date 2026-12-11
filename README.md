@@ -74,6 +74,10 @@ kad nestane struje, a kalkulator to jasno pokazuje.
 Sa EPCG računa za 10/2026 (0,4 kV domaćinstva, dvotarifno mjerenje, tarifni model OSNOVNI), cijene bez PDV-a.
 Važe samo za tu kategoriju; svako domaćinstvo u aplikaciji upisuje cijene sa svog računa.
 
+Cijene mreže u tabeli važe do 31. 12. 2026. Od 1. 1. 2027. aplikacija sama prelazi na cijene koje je REGAGEN
+utvrdio za 2027, 2028. i 2029. ([odluka od 30. 11. 2026.](https://regagen.co.me/wp-content/uploads/2026/12/2026.11.30_CEDIS_RDP_-Odluka.pdf),
+kod: `servisi/tarife.py`).
+
 | Stavka | Viša tarifa | Niža tarifa |
 |---|---|---|
 | Aktivna energija – EPCG | 0,052424 €/kWh | 0,026212 €/kWh |

@@ -164,17 +164,17 @@
         <fieldset class="opcija" id="tarifa-polja">
           <legend>Stavke sa vašeg EPCG računa (cijena bez PDV-a, kolona „Cijena €“)</legend>
           <p class="hint">Cijene se razlikuju po kategoriji i tarifnom modelu, pa upišite one sa <strong>svog</strong> računa.
-            Početne vrijednosti su sa jednog računa za 10/2026 (0,4 kV domaćinstva, dvotarifno, model OSNOVNI) i važe samo za tu kategoriju.
+            Početne vrijednosti ({{ tarifa_izvor }}) važe samo za tu kategoriju.
             Kod jednotarifnog mjerenja upišite cijene u kolonu „viša tarifa / jednotarifno“.</p>
           <div class="grid-3">
-            <label>Aktivna energija – viša tarifa / jednotarifno (€/kWh)<input type="number" name="t_aktivna_vt" value="{{ cfg.TARIFA.aktivna.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.aktivna.VT }}"></label>
-            <label class="samo-dvotarifno">Aktivna energija – niža tarifa (€/kWh)<input type="number" name="t_aktivna_nt" value="{{ cfg.TARIFA.aktivna.NT }}" min="0" max="1" step="0.000001"></label>
-            <label>Angaž. mrežnog kapaciteta – viša / jednotarifno (€/kWh)<input type="number" name="t_mreza_vt" value="{{ cfg.TARIFA.mrezni_kapacitet.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.mrezni_kapacitet.VT }}"></label>
-            <label class="samo-dvotarifno">Angaž. mrežnog kapaciteta – niža (€/kWh)<input type="number" name="t_mreza_nt" value="{{ cfg.TARIFA.mrezni_kapacitet.NT }}" min="0" max="1" step="0.000001"></label>
-            <label>Gubici u mreži – viša / jednotarifno (€/kWh)<input type="number" name="t_gubici_vt" value="{{ cfg.TARIFA.gubici.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.gubici.VT }}"></label>
-            <label class="samo-dvotarifno">Gubici u mreži – niža (€/kWh)<input type="number" name="t_gubici_nt" value="{{ cfg.TARIFA.gubici.NT }}" min="0" max="1" step="0.000001"></label>
-            <label>Fiksni dio mrežnog kapaciteta (€ mjesečno)<input type="number" name="t_fiksni" value="{{ cfg.TARIFA.fiksni_mjesecno }}" min="0" max="100" step="0.0001" required data-dvotarifno="{{ cfg.TARIFA.fiksni_mjesecno }}"></label>
-            <label>Naknada OIE2, preko {{ cfg.TARIFA.oie_prag_kwh }} kWh (€/kWh)<input type="number" name="t_oie2" value="{{ cfg.TARIFA.oie2 }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ cfg.TARIFA.oie2 }}"></label>
+            <label>Aktivna energija – viša tarifa / jednotarifno (€/kWh)<input type="number" name="t_aktivna_vt" value="{{ tarifa.aktivna.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ tarifa.aktivna.VT }}"></label>
+            <label class="samo-dvotarifno">Aktivna energija – niža tarifa (€/kWh)<input type="number" name="t_aktivna_nt" value="{{ tarifa.aktivna.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Angaž. mrežnog kapaciteta – viša / jednotarifno (€/kWh)<input type="number" name="t_mreza_vt" value="{{ tarifa.mrezni_kapacitet.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ tarifa.mrezni_kapacitet.VT }}"></label>
+            <label class="samo-dvotarifno">Angaž. mrežnog kapaciteta – niža (€/kWh)<input type="number" name="t_mreza_nt" value="{{ tarifa.mrezni_kapacitet.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Gubici u mreži – viša / jednotarifno (€/kWh)<input type="number" name="t_gubici_vt" value="{{ tarifa.gubici.VT }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ tarifa.gubici.VT }}"></label>
+            <label class="samo-dvotarifno">Gubici u mreži – niža (€/kWh)<input type="number" name="t_gubici_nt" value="{{ tarifa.gubici.NT }}" min="0" max="1" step="0.000001"></label>
+            <label>Fiksni dio mrežnog kapaciteta (€ mjesečno)<input type="number" name="t_fiksni" value="{{ tarifa.fiksni_mjesecno }}" min="0" max="100" step="0.0001" required data-dvotarifno="{{ tarifa.fiksni_mjesecno }}"></label>
+            <label>Naknada OIE2, preko {{ tarifa.oie_prag_kwh }} kWh (€/kWh)<input type="number" name="t_oie2" value="{{ tarifa.oie2 }}" min="0" max="1" step="0.000001" required data-dvotarifno="{{ tarifa.oie2 }}"></label>
           </div>
         </fieldset>
         <p class="hint samo-dvotarifno">Na računu EPCG, u „Pregledu potrošnje“, piše potrošnja u nižoj i višoj tarifi. Udio niže tarife =
@@ -235,11 +235,11 @@
               <input type="number" name="rast_cijene" placeholder="automatski: {{ '%.2f'|format(rast.vrijednost * 100) | replace('.', ',') }} (Eurostat)" step="0.1" min="-10" max="20">
             </label>
           </div>
-          <p class="hint">Račun se računa po EPCG tarifnim stavkama ({{ cfg.TARIFA_IZVOR }}): aktivna energija
-            {{ '%.6f'|format(cfg.TARIFA.aktivna.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.aktivna.NT) | replace('.', ',') }} €/kWh,
-            mrežni kapacitet {{ '%.6f'|format(cfg.TARIFA.mrezni_kapacitet.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.mrezni_kapacitet.NT) | replace('.', ',') }} €/kWh,
-            gubici {{ '%.6f'|format(cfg.TARIFA.gubici.VT) | replace('.', ',') }} / {{ '%.6f'|format(cfg.TARIFA.gubici.NT) | replace('.', ',') }} €/kWh (viša / niža tarifa),
-            fiksni dio {{ '%.4f'|format(cfg.TARIFA.fiksni_mjesecno) | replace('.', ',') }} € mjesečno, OIE, PDV 21%.
+          <p class="hint">Račun se računa po EPCG tarifnim stavkama ({{ tarifa_izvor }}): aktivna energija
+            {{ '%.6f'|format(tarifa.aktivna.VT) | replace('.', ',') }} / {{ '%.6f'|format(tarifa.aktivna.NT) | replace('.', ',') }} €/kWh,
+            mrežni kapacitet {{ '%.6f'|format(tarifa.mrezni_kapacitet.VT) | replace('.', ',') }} / {{ '%.6f'|format(tarifa.mrezni_kapacitet.NT) | replace('.', ',') }} €/kWh,
+            gubici {{ '%.6f'|format(tarifa.gubici.VT) | replace('.', ',') }} / {{ '%.6f'|format(tarifa.gubici.NT) | replace('.', ',') }} €/kWh (viša / niža tarifa),
+            fiksni dio {{ '%.4f'|format(tarifa.fiksni_mjesecno) | replace('.', ',') }} € mjesečno, OIE, PDV 21%.
             Obračun po Zakonu o korišćenju energije iz obnovljivih izvora (čl. 66 i 68): tarife odvojeno, energetski depozit
             iz mjeseca u mjesec, višak 1. aprila po cijeni aktivne energije bez mrežnih naknada. CO₂: {{ co2.izvor }}{% if co2.period %}, {{ co2.period }}{% endif %}.
             Rast cijene je prosječan godišnji rast iz Eurostat istorije za Crnu Goru ({{ rast.period }}); upišite 0 ako

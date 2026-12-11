@@ -26,7 +26,7 @@ from flask import Flask, jsonify, render_template, request, url_for
 
 import config
 from podaci.gradovi import GRADOVI
-from servisi import azuriranje, baza, dogadjaji, github_issues, granica, kalkulator, podrska, pravila, prognoza, pvgis
+from servisi import azuriranje, baza, dogadjaji, github_issues, granica, kalkulator, podrska, pravila, prognoza, pvgis, tarife
 
 app = Flask(__name__)
 baza.inicijalizuj()
@@ -189,12 +189,13 @@ POLJA_TARIFE = [  # (polje u formi, stavka, tarifa)
 def procitaj_tarifu(mjerenje):
     """
     Stavke računa iz forme. Cijene zavise od kategorije i tarifnog modela domaćinstva, pa ih korisnik
-    upisuje sa svog računa. Dvotarifno: prazno polje = vrijednost sa provjerenog računa (config.TARIFA).
+    upisuje sa svog računa. Dvotarifno: prazno polje = početna cijena za današnji dan (servisi/tarife.py).
     Jednotarifno: za to mjerenje nema provjerenih početnih cijena, pa su polja obavezna.
     PDV (21%) i prag OIE (300 kWh) nisu unos.
     """
+    pocetna_tarifa, pocetni_izvor = tarife.vazeca()
     t = {"aktivna": {}, "mrezni_kapacitet": {}, "gubici": {},
-         "oie_prag_kwh": config.TARIFA["oie_prag_kwh"], "oie1": config.TARIFA["oie1"], "pdv": config.TARIFA["pdv"]}
+         "oie_prag_kwh": pocetna_tarifa["oie_prag_kwh"], "oie1": pocetna_tarifa["oie1"], "pdv": pocetna_tarifa["pdv"]}
     promijenjeno = False
     for polje, stavka, tar in POLJA_TARIFE:
         if mjerenje == "jednotarifno" and tar == "NT":
@@ -202,21 +203,21 @@ def procitaj_tarifu(mjerenje):
         if mjerenje == "jednotarifno" and not request.form.get(polje, "").strip():
             raise GreskaUnosa("Za jednotarifno mjerenje upišite cijene sa svog računa (aktivna energija, "
                               "mrežni kapacitet, gubici, fiksni dio, OIE2).")
-        t[stavka][tar] = _broj(polje, config.TARIFA[stavka][tar], 0, 1)
-        promijenjeno |= t[stavka][tar] != config.TARIFA[stavka][tar]
+        t[stavka][tar] = _broj(polje, pocetna_tarifa[stavka][tar], 0, 1)
+        promijenjeno |= t[stavka][tar] != pocetna_tarifa[stavka][tar]
     if mjerenje == "jednotarifno":
         for stavka in ("aktivna", "mrezni_kapacitet", "gubici"):
             t[stavka]["NT"] = t[stavka]["VT"]  # nema niže tarife; NT se ne koristi (udio je 0)
         for polje in ("t_fiksni", "t_oie2"):
             if not request.form.get(polje, "").strip():
                 raise GreskaUnosa("Za jednotarifno mjerenje upišite fiksni dio i naknadu OIE2 sa svog računa.")
-    t["fiksni_mjesecno"] = _broj("t_fiksni", config.TARIFA["fiksni_mjesecno"], 0, 100)
-    t["oie2"] = _broj("t_oie2", config.TARIFA["oie2"], 0, 1)
-    promijenjeno |= (t["fiksni_mjesecno"] != config.TARIFA["fiksni_mjesecno"] or t["oie2"] != config.TARIFA["oie2"])
+    t["fiksni_mjesecno"] = _broj("t_fiksni", pocetna_tarifa["fiksni_mjesecno"], 0, 100)
+    t["oie2"] = _broj("t_oie2", pocetna_tarifa["oie2"], 0, 1)
+    promijenjeno |= (t["fiksni_mjesecno"] != pocetna_tarifa["fiksni_mjesecno"] or t["oie2"] != pocetna_tarifa["oie2"])
     if mjerenje == "jednotarifno" or promijenjeno:
         izvor = f"stavke sa računa korisnika ({mjerenje} mjerenje)"
     else:
-        izvor = config.TARIFA_IZVOR + " (početne vrijednosti)"
+        izvor = pocetni_izvor + " (početne vrijednosti)"
     return t, izvor
 
 
@@ -233,6 +234,7 @@ def mjesecna_potrosnja():
 # ------------------------------------------------------------------ stranice
 @app.route("/")
 def pocetna():
+    tarifa, tarifa_izvor = tarife.vazeca()
     return render_template(
         "index.html",
         gradovi={g: GRADOVI[g] for g in sorted(GRADOVI)},
@@ -241,6 +243,8 @@ def pocetna():
         rast=azuriranje.aktuelni_rast_cijene(),
         javne_prijave=github_issues.ukljuceno(),
         cfg=config,
+        tarifa=tarifa,
+        tarifa_izvor=tarifa_izvor,
     )
 
 
@@ -308,6 +312,7 @@ def api_izracunaj():
         povrsi, potrosnja, udio_nt, cijena_kwp, co2, rezim=rezim, panel_wp=panel_wp,
         popust=popust, baterija_kwh=baterija_kwh, cijena_baterije=cijena_baterije,
         vijek_baterije=vijek_baterije, ev_kwh_godisnje=ev_kwh, rast_cijene=rast_cijene, tarifa=tarifa)
+    rezultat["pretpostavke"]["tarifa_izvor"] = izvor_cijene
     grad = najbliza_opstina(lat, lon)
     zakljucak = pravila.zakljuci({**rezultat, "grad": grad, "udio_nt_prosjek": izvor_udjela_nt.startswith("prosjek")})
 
